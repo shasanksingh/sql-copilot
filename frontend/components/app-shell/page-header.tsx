@@ -21,6 +21,7 @@ import { cn } from "@/lib/utils";
 const pageIconMap: Record<string, { icon: LucideIcon; tone: Icon3DTone }> = {
   Dashboard: { icon: LayoutDashboard, tone: "cyan" },
   "SQL Copilot": { icon: Bot, tone: "cyan" },
+  "SQL Copilot Chat": { icon: Bot, tone: "cyan" },
   "SQL Repair": { icon: Wrench, tone: "amber" },
   "Schema Explorer": { icon: Database, tone: "indigo" },
   "Schema Graph": { icon: GitBranch, tone: "cyan" },
@@ -29,7 +30,8 @@ const pageIconMap: Record<string, { icon: LucideIcon; tone: Icon3DTone }> = {
   "Query Planner": { icon: Braces, tone: "indigo" },
   "SQL Optimizer": { icon: Zap, tone: "emerald" },
   Settings: { icon: Settings, tone: "slate" },
-  "Admin Review": { icon: ShieldCheck, tone: "emerald" }
+  "Admin Review": { icon: ShieldCheck, tone: "emerald" },
+  "Administrator Console": { icon: ShieldCheck, tone: "emerald" }
 };
 
 export function PageHeader({

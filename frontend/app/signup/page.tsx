@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
-import { LoaderCircle, ShieldQuestion, UserPlus } from "lucide-react";
+import { useId, useMemo, useState } from "react";
+import { Eye, EyeOff, LoaderCircle, ShieldQuestion, UserPlus } from "lucide-react";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -21,8 +21,6 @@ const securityQuestions = [
 function passwordScore(password: string) {
   if (!password) return 0;
 
-  // Estimate strength from the password itself. Length is useful on its own,
-  // while repeated characters and familiar sequences lower the score.
   const characterClasses = [/[a-z]/, /[A-Z]/, /\d/, /[^A-Za-z0-9]/]
     .filter((pattern) => pattern.test(password)).length;
   const uniqueRatio = new Set(password.toLowerCase()).size / password.length;
@@ -48,6 +46,7 @@ export default function SignupPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [securityQuestion, setSecurityQuestion] = useState(securityQuestions[0]);
   const [securityAnswer, setSecurityAnswer] = useState("");
   const [loading, setLoading] = useState(false);
@@ -81,12 +80,34 @@ export default function SignupPage() {
       <form className="space-y-4" onSubmit={submit}>
         <Field label="Name" value={name} onChange={setName} autoComplete="name" />
         <Field label="Email" value={email} onChange={setEmail} type="email" autoComplete="email" />
-        <Field label="Password" value={password} onChange={setPassword} type="password" autoComplete="new-password" />
+        <Field
+          label="Password"
+          value={password}
+          onChange={setPassword}
+          type={showPassword ? "text" : "password"}
+          autoComplete="new-password"
+          trailing={
+            <button
+              type="button"
+              onClick={() => setShowPassword((prev) => !prev)}
+              aria-label={showPassword ? "Hide characters" : "Reveal characters"}
+              title={showPassword ? "Hide password" : "Show password"}
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-200"
+            >
+              {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+            </button>
+          }
+        />
         <div><div className="mb-2 flex justify-between text-xs text-slate-500"><span>Password strength</span><span>{strength}%</span></div><Progress value={strength} /></div>
-        <Field label="Confirm password" value={confirmPassword} onChange={setConfirmPassword} type="password" autoComplete="new-password" />
+        <Field label="Confirm password" value={confirmPassword} onChange={setConfirmPassword} type={showPassword ? "text" : "password"} autoComplete="new-password" />
         <div className="rounded-xl border border-cyan-300/15 bg-cyan-300/5 p-3">
           <div className="mb-3 flex items-center gap-2 text-sm font-medium text-cyan-100"><ShieldQuestion className="h-4 w-4" />Account recovery</div>
-          <label className="block"><span className="mb-2 block text-sm text-slate-300">Security question</span><select value={securityQuestion} onChange={(event) => setSecurityQuestion(event.target.value)} className="h-11 w-full rounded-xl border border-white/10 bg-slate-950/60 px-3.5 text-sm text-white outline-none focus:border-cyan-300/70 focus:ring-4 focus:ring-cyan-300/15">{securityQuestions.map((question) => <option key={question} value={question}>{question}</option>)}</select></label>
+          <div>
+            <label htmlFor="signup-security-question" className="mb-2 block text-sm text-slate-300">Security question</label>
+            <select id="signup-security-question" value={securityQuestion} onChange={(event) => setSecurityQuestion(event.target.value)} className="h-11 w-full rounded-xl border border-white/10 bg-slate-950/60 px-3.5 text-sm text-white outline-none focus:border-cyan-300/70 focus:ring-4 focus:ring-cyan-300/15">
+              {securityQuestions.map((question) => <option key={question} value={question}>{question}</option>)}
+            </select>
+          </div>
           <div className="mt-3"><Field label="Your answer" value={securityAnswer} onChange={setSecurityAnswer} autoComplete="off" /></div>
         </div>
         <Button className="w-full" type="submit" disabled={loading}>{loading ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <UserPlus className="h-4 w-4" />}{loading ? "Creating account" : "Create account"}</Button>
@@ -96,6 +117,29 @@ export default function SignupPage() {
   );
 }
 
-function Field({ label, value, onChange, type = "text", autoComplete }: { label: string; value: string; onChange: (value: string) => void; type?: string; autoComplete?: string }) {
-  return <label className="block"><span className="mb-2 block text-sm text-slate-300">{label}</span><Input type={type} autoComplete={autoComplete} value={value} onChange={(event) => onChange(event.target.value)} /></label>;
+function Field({
+  label,
+  value,
+  onChange,
+  type = "text",
+  autoComplete,
+  trailing
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  type?: string;
+  autoComplete?: string;
+  trailing?: React.ReactNode;
+}) {
+  const inputId = useId();
+  return (
+    <div>
+      <label htmlFor={inputId} className="mb-2 block text-sm text-slate-300">{label}</label>
+      <div className="relative">
+        <Input id={inputId} className={trailing ? "pr-10" : undefined} type={type} autoComplete={autoComplete} value={value} onChange={(event) => onChange(event.target.value)} />
+        {trailing}
+      </div>
+    </div>
+  );
 }

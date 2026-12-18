@@ -2,7 +2,24 @@
 
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import Link from "next/link";
-import { Bell, ChevronDown, Command, Compass, LayoutDashboard, LogOut, Menu, Moon, Search, Sun, UserCircle } from "lucide-react";
+import type { Route } from "next";
+import {
+  AlertTriangle,
+  Bell,
+  CheckCheck,
+  CheckCircle2,
+  ChevronDown,
+  Command,
+  Compass,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  Moon,
+  Search,
+  Sparkles,
+  Sun,
+  UserCircle
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useCopilotStore } from "@/features/store/use-copilot-store";
@@ -19,29 +36,59 @@ export function Topbar() {
   const setCommandPaletteOpen = useCopilotStore((state) => state.setCommandPaletteOpen);
   const theme = useCopilotStore((state) => state.theme);
   const setTheme = useCopilotStore((state) => state.setTheme);
+  const history = useCopilotStore((state) => state.history);
+  const setActiveResponse = useCopilotStore((state) => state.setActiveResponse);
+  const notificationsLastReadAt = useCopilotStore((state) => state.notificationsLastReadAt);
+  const markNotificationsRead = useCopilotStore((state) => state.markNotificationsRead);
+  const validationAlertsEnabled = useCopilotStore((state) => state.preferences?.validationAlerts ?? true);
+
   const signOut = async () => {
     await logout();
     router.replace("/login");
     router.refresh();
   };
+
   const currentPage = navItems.find((item) => pathname === item.href || pathname.startsWith(`${item.href}/`));
   const availableNavItems = navItems.filter((item) => !item.admin || user?.role === "admin");
 
+  const notifications = history
+    .slice()
+    .reverse()
+    .map((item, idx) => ({
+      id: `${idx}-${item.query}`,
+      title: item.insights.valid ? "SQL validated" : "Needs review",
+      detail: item.query,
+      valid: item.insights.valid,
+      confidence: item.insights.confidence,
+      response: item
+    }));
+  const unreadCount = notificationsLastReadAt === 0 && notifications.length > 0 ? notifications.length : 0;
+
   return (
-    <header className="flex h-16 shrink-0 items-center gap-2 border-b border-white/10 bg-white/[0.06] px-3 backdrop-blur-xl dark:bg-slate-950/70 sm:gap-3 sm:px-4 md:px-5">
+    <header className="flex h-16 shrink-0 items-center gap-2 border-b border-slate-200/80 bg-white/75 px-3 backdrop-blur-xl dark:border-white/10 dark:bg-slate-950/70 sm:gap-3 sm:px-4 md:px-5">
       <Button variant="ghost" className="h-9 w-9 px-0 lg:hidden" onClick={() => setMobileSidebarOpen(true)} aria-label="Open menu">
         <Menu className="h-4 w-4" />
       </Button>
       <div className="hidden min-w-0 items-center gap-2 lg:flex">
         <Icon3D icon={currentPage?.icon ?? LayoutDashboard} tone={currentPage?.tone ?? "cyan"} size="sm" />
         <div className="min-w-0">
-          <div className="max-w-40 truncate text-sm font-semibold text-white">{currentPage?.label ?? "SQL Copilot"}</div>
+          <div className="max-w-40 truncate text-sm font-semibold text-slate-950 dark:text-white">{currentPage?.label ?? "SQL Copilot"}</div>
           <div className="text-[10px] uppercase text-slate-500">Workspace</div>
         </div>
       </div>
       <div className="relative min-w-0 max-w-xl flex-1">
-        <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-500" />
-        <Input className="pl-9" placeholder="Search tables, queries, plans, commands" onFocus={() => setCommandPaletteOpen(true)} readOnly />
+        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+        <Input
+          className="cursor-pointer pl-9 pr-16"
+          placeholder="Search tables, queries, plans, commands"
+          onFocus={() => setCommandPaletteOpen(true)}
+          onClick={() => setCommandPaletteOpen(true)}
+          aria-label="Open command search"
+          readOnly
+        />
+        <kbd className="pointer-events-none absolute right-3 top-1/2 hidden -translate-y-1/2 items-center gap-1 rounded border border-slate-300/80 bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-medium text-slate-600 dark:border-white/15 dark:bg-white/[0.06] dark:text-slate-300 sm:inline-flex">
+          Ctrl K
+        </kbd>
       </div>
       <div className="ml-auto flex shrink-0 items-center gap-2">
         <DropdownMenu.Root>
@@ -85,26 +132,102 @@ export function Topbar() {
             </DropdownMenu.Content>
           </DropdownMenu.Portal>
         </DropdownMenu.Root>
-        <Button variant="outline" className="hidden h-9 gap-2 px-3 lg:inline-flex" onClick={() => setCommandPaletteOpen(true)}>
+        <Button variant="outline" className="hidden h-9 gap-2 px-3 lg:inline-flex" onClick={() => setCommandPaletteOpen(true)} title="Command palette (Ctrl+K)">
           <Command className="h-4 w-4" />
           <span className="hidden xl:inline">Command</span>
         </Button>
-      <Button variant="outline" className="h-9 w-9 px-0" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} aria-label="Toggle theme">
-        {theme === "dark" ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
-      </Button>
-      <Button variant="outline" className="hidden h-9 w-9 px-0 xl:inline-flex" aria-label="Notifications">
-        <Bell className="h-4 w-4" />
-      </Button>
-      <div className="hidden min-w-0 items-center gap-2 rounded-md border border-white/10 bg-white/[0.04] px-2.5 py-1.5 2xl:flex">
-        <UserCircle className="h-4 w-4" />
-        <div className="min-w-0">
-          <div className="max-w-28 truncate text-xs font-medium text-white">{user?.name}</div>
-          <div className="text-[10px] uppercase text-slate-500">{user?.role}</div>
+        <Button
+          variant="outline"
+          className="h-9 w-9 px-0"
+          onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+          aria-label="Toggle theme"
+          title={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
+        >
+          {theme === "dark" ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
+        </Button>
+        <DropdownMenu.Root onOpenChange={(open) => { if (open && unreadCount > 0) markNotificationsRead(); }}>
+          <DropdownMenu.Trigger asChild>
+            <Button variant="outline" className="relative hidden h-9 w-9 px-0 xl:inline-flex" aria-label="Notifications" title="Workspace activity & alerts">
+              <Bell className="h-4 w-4" />
+              {unreadCount > 0 && validationAlertsEnabled ? (
+                <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-cyan-400 ring-2 ring-white dark:ring-slate-950" />
+              ) : null}
+            </Button>
+          </DropdownMenu.Trigger>
+          <DropdownMenu.Portal>
+            <DropdownMenu.Content
+              align="end"
+              sideOffset={8}
+              className="z-50 w-80 rounded-xl border border-slate-200/80 bg-white/95 p-2 shadow-2xl backdrop-blur-xl dark:border-white/10 dark:bg-slate-950/95"
+            >
+              <div className="flex items-center justify-between border-b border-slate-200/80 px-2 pb-2 pt-1 dark:border-white/10">
+                <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">Recent activity</span>
+                <button
+                  type="button"
+                  onClick={markNotificationsRead}
+                  className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] text-cyan-700 hover:bg-cyan-500/10 dark:text-cyan-200"
+                >
+                  <CheckCheck className="h-3 w-3" />
+                  Mark read
+                </button>
+              </div>
+              <div className="mt-1.5 max-h-72 space-y-1 overflow-y-auto scrollbar-thin">
+                {notifications.length ? (
+                  notifications.map((note) => (
+                    <DropdownMenu.Item key={note.id} asChild>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveResponse(note.response);
+                          router.push("/copilot" as Route);
+                        }}
+                        className="flex w-full items-start gap-2.5 rounded-lg p-2 text-left text-xs transition hover:bg-slate-900/[0.06] focus:bg-slate-900/[0.06] focus:outline-none dark:hover:bg-white/10 dark:focus:bg-white/10"
+                      >
+                        {note.valid ? (
+                          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500 dark:text-emerald-300" />
+                        ) : (
+                          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-500 dark:text-amber-300" />
+                        )}
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center justify-between gap-2 font-medium text-slate-950 dark:text-white">
+                            <span>{note.title}</span>
+                            <span className="text-[10px] text-slate-500">{note.confidence}%</span>
+                          </div>
+                          <div className="mt-0.5 line-clamp-1 text-slate-600 dark:text-slate-400">{note.detail}</div>
+                        </div>
+                      </button>
+                    </DropdownMenu.Item>
+                  ))
+                ) : (
+                  <div className="flex flex-col items-center justify-center px-3 py-6 text-center text-xs text-slate-500">
+                    <Sparkles className="mb-1.5 h-4 w-4 text-cyan-500" />
+                    No recent query alerts yet. Ask a question in SQL Copilot to see activity here.
+                  </div>
+                )}
+              </div>
+              <div className="mt-1.5 border-t border-slate-200/80 pt-1.5 dark:border-white/10">
+                <DropdownMenu.Item asChild>
+                  <Link
+                    href="/settings"
+                    className="block rounded-md px-2 py-1.5 text-center text-xs font-medium text-cyan-700 transition hover:bg-cyan-500/10 dark:text-cyan-200"
+                  >
+                    Notification preferences
+                  </Link>
+                </DropdownMenu.Item>
+              </div>
+            </DropdownMenu.Content>
+          </DropdownMenu.Portal>
+        </DropdownMenu.Root>
+        <div className="hidden min-w-0 items-center gap-2 rounded-md border border-slate-200/80 bg-white/70 px-2.5 py-1.5 dark:border-white/10 dark:bg-white/[0.04] 2xl:flex">
+          <UserCircle className="h-4 w-4" />
+          <div className="min-w-0">
+            <div className="max-w-28 truncate text-xs font-medium text-slate-950 dark:text-white">{user?.name}</div>
+            <div className="text-[10px] uppercase text-slate-500">{user?.role}</div>
+          </div>
         </div>
-      </div>
-      <Button variant="outline" className="h-9 w-9 px-0" onClick={signOut} aria-label="Sign out" title="Sign out">
-        <LogOut className="h-4 w-4" />
-      </Button>
+        <Button variant="outline" className="h-9 w-9 px-0" onClick={signOut} aria-label="Sign out" title="Sign out">
+          <LogOut className="h-4 w-4" />
+        </Button>
       </div>
     </header>
   );

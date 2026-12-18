@@ -31,6 +31,9 @@ import ReactFlow, {
   Controls,
   MarkerType,
   MiniMap,
+  ReactFlowProvider,
+  useEdgesState,
+  useNodesState,
   type Edge,
   type Node
 } from "reactflow";
@@ -124,6 +127,7 @@ export default function DashboardPage() {
   const [activityScope, setActivityScope] = useState<ActivityScope>("all");
   const [rangeHydrated, setRangeHydrated] = useState(false);
   const [activeMetricKey, setActiveMetricKey] = useState<string | null>(null);
+  const [selectedEvent, setSelectedEvent] = useState<FeedbackTrendPoint | null>(null);
   const [relationshipsOpen, setRelationshipsOpen] = useState(false);
 
   useEffect(() => {
@@ -481,10 +485,13 @@ export default function DashboardPage() {
               <button
                 key={`${item.query}-${item.timestamp}-${index}`}
                 type="button"
-                className="block w-full border-b border-white/10 py-3 text-left transition last:border-0 hover:bg-white/[0.03] focus:outline-none focus:ring-2 focus:ring-cyan-300/30"
-                onClick={() => setActiveMetricKey("sql_accuracy")}
+                className="block w-full border-b border-slate-200/80 py-3 text-left transition last:border-0 hover:bg-slate-900/[0.04] focus:outline-none focus:ring-2 focus:ring-cyan-300/30 dark:border-white/10 dark:hover:bg-white/[0.03]"
+                onClick={() => {
+                  setSelectedEvent(item);
+                  setActiveMetricKey("sql_accuracy");
+                }}
               >
-                <div className="line-clamp-1 px-1 text-sm text-slate-200">{item.query}</div>
+                <div className="line-clamp-1 px-1 text-sm text-slate-900 dark:text-slate-200">{item.query}</div>
                 <div className="mt-2 flex flex-wrap items-center gap-2 px-1 text-xs text-slate-500">
                   <Icon3D icon={item.valid ? CheckCircle2 : FileCode2} tone={item.valid ? "emerald" : "amber"} size="xs" />
                   <Badge tone={item.valid ? "emerald" : "amber"} className="h-6">{item.valid ? "Valid" : "Review"}</Badge>
@@ -582,11 +589,15 @@ export default function DashboardPage() {
       </div>
       <MetricDetailModal
         metric={activeMetric}
+        selectedEvent={selectedEvent}
         rangeLabel={selectedRange.label}
         trend={filteredTrend}
         open={Boolean(activeMetric)}
         onOpenChange={(open) => {
-          if (!open) setActiveMetricKey(null);
+          if (!open) {
+            setActiveMetricKey(null);
+            setSelectedEvent(null);
+          }
         }}
       />
       <RelationshipGraphModal
@@ -750,12 +761,14 @@ function TelemetryButton({ metric, onOpen }: { metric: DashboardMetric; onOpen: 
 
 function MetricDetailModal({
   metric,
+  selectedEvent,
   open,
   onOpenChange,
   rangeLabel,
   trend
 }: {
   metric: DashboardMetric | null;
+  selectedEvent?: FeedbackTrendPoint | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   rangeLabel: string;
@@ -768,14 +781,14 @@ function MetricDetailModal({
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50 bg-slate-950/35 backdrop-blur-sm dark:bg-slate-950/78" />
-        <Dialog.Content className="fixed left-1/2 top-1/2 z-50 max-h-[88vh] w-[min(92vw,720px)] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-lg border border-white/10 bg-white/95 text-slate-950 shadow-glow focus:outline-none dark:bg-slate-950/96 dark:text-white">
-          <div className="flex items-start justify-between gap-4 border-b border-white/10 p-5">
+        <Dialog.Content className="fixed left-1/2 top-1/2 z-50 max-h-[88vh] w-[min(92vw,720px)] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-lg border border-slate-200/80 bg-white/95 text-slate-950 shadow-glow focus:outline-none dark:border-white/10 dark:bg-slate-950/96 dark:text-white">
+          <div className="flex items-start justify-between gap-4 border-b border-slate-200/80 p-5 dark:border-white/10">
             <div className="flex min-w-0 items-start gap-3">
               <Icon3D icon={MetricIcon} tone={tone} size="lg" />
               <div className="min-w-0">
-                <Dialog.Title className="text-base font-semibold text-white">{metric?.label ?? "Metric Details"}</Dialog.Title>
-                <Dialog.Description className="mt-1 text-sm text-slate-400">
-                  {metric?.detail ?? "Metric context for the selected dashboard range."}
+                <Dialog.Title className="text-base font-semibold text-slate-950 dark:text-white">{selectedEvent ? "Query Signal Details" : (metric?.label ?? "Metric Details")}</Dialog.Title>
+                <Dialog.Description className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                  {selectedEvent ? selectedEvent.query : (metric?.detail ?? "Metric context for the selected dashboard range.")}
                 </Dialog.Description>
               </div>
             </div>
@@ -786,18 +799,32 @@ function MetricDetailModal({
             </Dialog.Close>
           </div>
           <div className="max-h-[calc(88vh-86px)] overflow-auto p-5 scrollbar-thin">
+            {selectedEvent ? (
+              <div className="mb-4 rounded-lg border border-cyan-300/30 bg-cyan-500/10 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-semibold uppercase tracking-wide text-cyan-800 dark:text-cyan-200">Selected query event</span>
+                  <Badge tone={selectedEvent.valid ? "emerald" : "amber"}>{selectedEvent.valid ? "Validated" : "Needs review"}</Badge>
+                </div>
+                <div className="mt-2 grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
+                  <div className="rounded bg-white/70 p-2 dark:bg-slate-950/60"><span className="text-slate-500">Confidence</span><div className="font-semibold">{Math.round(selectedEvent.confidence)}%</div></div>
+                  <div className="rounded bg-white/70 p-2 dark:bg-slate-950/60"><span className="text-slate-500">Planner</span><div className="font-semibold">{Math.round(selectedEvent.planner_score)}%</div></div>
+                  <div className="rounded bg-white/70 p-2 dark:bg-slate-950/60"><span className="text-slate-500">Validator</span><div className="font-semibold">{Math.round(selectedEvent.validator_score)}%</div></div>
+                  <div className="rounded bg-white/70 p-2 dark:bg-slate-950/60"><span className="text-slate-500">Latency</span><div className="font-semibold">{Math.round(selectedEvent.latency_ms ?? selectedEvent.execution_time * 1000)}ms</div></div>
+                </div>
+              </div>
+            ) : null}
             <div className="grid gap-3 sm:grid-cols-3">
-              <div className="rounded-md border border-white/10 bg-white/[0.04] p-3">
+              <div className="rounded-md border border-slate-200/80 bg-slate-50 p-3 dark:border-white/10 dark:bg-white/[0.04]">
                 <div className="text-xs text-slate-500">Current value</div>
-                <div className="mt-1 text-2xl font-semibold text-white">{metric?.value ?? "N/A"}</div>
+                <div className="mt-1 text-2xl font-semibold text-slate-950 dark:text-white">{metric?.value ?? "N/A"}</div>
               </div>
-              <div className="rounded-md border border-white/10 bg-white/[0.04] p-3">
+              <div className="rounded-md border border-slate-200/80 bg-slate-50 p-3 dark:border-white/10 dark:bg-white/[0.04]">
                 <div className="text-xs text-slate-500">Range</div>
-                <div className="mt-1 text-2xl font-semibold text-white">{rangeLabel}</div>
+                <div className="mt-1 text-2xl font-semibold text-slate-950 dark:text-white">{rangeLabel}</div>
               </div>
-              <div className="rounded-md border border-white/10 bg-white/[0.04] p-3">
+              <div className="rounded-md border border-slate-200/80 bg-slate-50 p-3 dark:border-white/10 dark:bg-white/[0.04]">
                 <div className="text-xs text-slate-500">Events</div>
-                <div className="mt-1 text-2xl font-semibold text-white">{trend.length}</div>
+                <div className="mt-1 text-2xl font-semibold text-slate-950 dark:text-white">{trend.length}</div>
               </div>
             </div>
             <div className="mt-4 rounded-md border border-white/10 bg-white/[0.03] p-4">
@@ -856,6 +883,7 @@ function RelationshipGraphModal({
   isLoading: boolean;
 }) {
   const relationships = useMemo(() => flattenRelationships(data?.relationships), [data?.relationships]);
+  const [selectedJoinKey, setSelectedJoinKey] = useState<string | null>(null);
   const graph = useMemo(() => {
     const degree = new Map<string, number>();
     relationships.forEach((relationship) => {
@@ -895,29 +923,48 @@ function RelationshipGraphModal({
         }
       };
     });
-    const edges: Edge[] = visibleRelationships.map((relationship, index) => ({
-      id: `${relationshipKey(relationship)}-${index}`,
-      source: relationship.from_table,
-      target: relationship.to_table,
-      animated: index < 18,
-      label: `${relationship.from_column} -> ${relationship.to_column}`,
-      markerEnd: { type: MarkerType.ArrowClosed, color: index < 18 ? "#22d3ee" : "#64748b" },
-      style: { stroke: index < 18 ? "#22d3ee" : "#64748b", strokeWidth: index < 18 ? 2.2 : 1.5 }
-    }));
+    const edges: Edge[] = visibleRelationships.map((relationship, index) => {
+      const key = relationshipKey(relationship);
+      const isHighlighted = selectedJoinKey ? key === selectedJoinKey : index < 18;
+      return {
+        id: `${key}-${index}`,
+        source: relationship.from_table,
+        target: relationship.to_table,
+        animated: isHighlighted,
+        label: `${relationship.from_column} -> ${relationship.to_column}`,
+        markerEnd: { type: MarkerType.ArrowClosed, color: isHighlighted ? "#22d3ee" : "#64748b" },
+        style: {
+          stroke: isHighlighted ? "#22d3ee" : "#64748b",
+          strokeWidth: selectedJoinKey === key ? 3 : isHighlighted ? 2.2 : 1.5,
+          opacity: selectedJoinKey && selectedJoinKey !== key ? 0.25 : 1
+        }
+      };
+    });
     return { nodes, edges, selectedTables, visibleRelationships };
-  }, [data?.tables, relationships]);
+  }, [data?.tables, relationships, selectedJoinKey]);
+
+  const [nodes, setNodes, onNodesChange] = useNodesState(graph.nodes);
+  const [edges, setEdges, onEdgesChange] = useEdgesState(graph.edges);
+
+  useEffect(() => {
+    setNodes(graph.nodes);
+  }, [graph.nodes, setNodes]);
+
+  useEffect(() => {
+    setEdges(graph.edges);
+  }, [graph.edges, setEdges]);
 
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50 bg-slate-950/35 backdrop-blur-sm dark:bg-slate-950/78" />
-        <Dialog.Content className="fixed left-1/2 top-1/2 z-50 max-h-[92vh] w-[min(94vw,1100px)] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-lg border border-white/10 bg-white/95 text-slate-950 shadow-glow focus:outline-none dark:bg-slate-950/96 dark:text-white">
-          <div className="flex items-start justify-between gap-4 border-b border-white/10 p-5">
+        <Dialog.Content className="fixed left-1/2 top-1/2 z-50 max-h-[92vh] w-[min(94vw,1100px)] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-lg border border-slate-200/80 bg-white/95 text-slate-950 shadow-glow focus:outline-none dark:border-white/10 dark:bg-slate-950/96 dark:text-white">
+          <div className="flex items-start justify-between gap-4 border-b border-slate-200/80 p-5 dark:border-white/10">
             <div className="flex min-w-0 items-start gap-3">
               <Icon3D icon={GitBranch} tone="cyan" size="lg" />
               <div className="min-w-0">
-                <Dialog.Title className="text-base font-semibold text-white">Relationship Graph</Dialog.Title>
-                <Dialog.Description className="mt-1 text-sm text-slate-400">
+                <Dialog.Title className="text-base font-semibold text-slate-950 dark:text-white">Relationship Graph</Dialog.Title>
+                <Dialog.Description className="mt-1 text-sm text-slate-500 dark:text-slate-400">
                   {relationships.length} relationships across {data?.tables.length ?? graph.selectedTables.length} tables.
                 </Dialog.Description>
               </div>
@@ -938,17 +985,29 @@ function RelationshipGraphModal({
             </div>
           </div>
           <div className="grid max-h-[calc(92vh-86px)] gap-0 overflow-auto scrollbar-thin lg:grid-cols-[minmax(0,1fr)_300px]">
-            <div className="h-[520px] min-h-[420px] border-b border-white/10 bg-[#020617] lg:border-b-0 lg:border-r">
+            <div className="h-[520px] min-h-[420px] border-b border-slate-200/80 bg-[#020617] dark:border-white/10 lg:border-b-0 lg:border-r">
               {isLoading ? (
                 <div className="grid h-full place-items-center">
                   <Skeleton className="h-48 w-72" />
                 </div>
-              ) : graph.nodes.length ? (
-                <ReactFlow nodes={graph.nodes} edges={graph.edges} fitView minZoom={0.25} maxZoom={1.6} nodesDraggable className="bg-slate-950/30">
-                  <Background color="rgba(148,163,184,.16)" gap={22} />
-                  <MiniMap nodeColor="#22d3ee" maskColor="rgba(2,6,23,.76)" pannable zoomable />
-                  <Controls className="overflow-hidden rounded-md border border-white/10 bg-slate-950/90 text-white" />
-                </ReactFlow>
+              ) : nodes.length ? (
+                <ReactFlowProvider>
+                  <ReactFlow
+                    nodes={nodes}
+                    edges={edges}
+                    onNodesChange={onNodesChange}
+                    onEdgesChange={onEdgesChange}
+                    fitView
+                    minZoom={0.25}
+                    maxZoom={1.6}
+                    nodesDraggable
+                    className="bg-slate-950/30"
+                  >
+                    <Background color="rgba(148,163,184,.16)" gap={22} />
+                    <MiniMap nodeColor="#22d3ee" maskColor="rgba(2,6,23,.76)" pannable zoomable />
+                    <Controls className="overflow-hidden rounded-md border border-white/10 bg-slate-950/90 text-white" />
+                  </ReactFlow>
+                </ReactFlowProvider>
               ) : (
                 <div className="flex h-full items-center justify-center text-sm text-slate-500">
                   No schema relationships are available.
@@ -957,26 +1016,47 @@ function RelationshipGraphModal({
             </div>
             <aside className="space-y-4 p-5">
               <div className="grid grid-cols-2 gap-2">
-                <div className="rounded-md border border-white/10 bg-white/[0.04] p-3">
+                <div className="rounded-md border border-slate-200/80 bg-slate-50 p-3 dark:border-white/10 dark:bg-white/[0.04]">
                   <div className="text-xs text-slate-500">Preview tables</div>
-                  <div className="mt-1 text-xl font-semibold text-white">{graph.selectedTables.length}</div>
+                  <div className="mt-1 text-xl font-semibold text-slate-950 dark:text-white">{graph.selectedTables.length}</div>
                 </div>
-                <div className="rounded-md border border-white/10 bg-white/[0.04] p-3">
+                <div className="rounded-md border border-slate-200/80 bg-slate-50 p-3 dark:border-white/10 dark:bg-white/[0.04]">
                   <div className="text-xs text-slate-500">Preview links</div>
-                  <div className="mt-1 text-xl font-semibold text-white">{graph.visibleRelationships.length}</div>
+                  <div className="mt-1 text-xl font-semibold text-slate-950 dark:text-white">{graph.visibleRelationships.length}</div>
                 </div>
               </div>
               <div>
-                <div className="mb-2 text-sm font-semibold text-white">Join tree</div>
+                <div className="mb-2 flex items-center justify-between">
+                  <span className="text-sm font-semibold text-slate-950 dark:text-white">Join tree</span>
+                  {selectedJoinKey ? (
+                    <button type="button" onClick={() => setSelectedJoinKey(null)} className="text-xs text-cyan-600 hover:underline dark:text-cyan-300">
+                      Show all
+                    </button>
+                  ) : null}
+                </div>
                 <div className="max-h-80 space-y-2 overflow-auto pr-1 scrollbar-thin">
-                  {graph.visibleRelationships.slice(0, 18).map((relationship, index) => (
-                    <div key={`${relationshipKey(relationship)}-${index}`} className="rounded-md border border-white/10 bg-white/[0.04] p-3">
-                      <div className="truncate text-sm text-slate-100">{relationship.from_table} to {relationship.to_table}</div>
-                      <div className="mt-1 truncate text-xs text-cyan-100">{relationship.from_column}{" -> "}{relationship.to_column}</div>
-                    </div>
-                  ))}
+                  {graph.visibleRelationships.slice(0, 18).map((relationship, index) => {
+                    const key = relationshipKey(relationship);
+                    const active = selectedJoinKey === key;
+                    return (
+                      <button
+                        type="button"
+                        key={`${key}-${index}`}
+                        onClick={() => setSelectedJoinKey((curr) => (curr === key ? null : key))}
+                        className={cn(
+                          "block w-full rounded-md border p-3 text-left transition",
+                          active
+                            ? "border-cyan-400 bg-cyan-500/15"
+                            : "border-slate-200/80 bg-slate-50 hover:border-cyan-300/40 dark:border-white/10 dark:bg-white/[0.04]"
+                        )}
+                      >
+                        <div className="truncate text-sm text-slate-900 dark:text-slate-100">{relationship.from_table} to {relationship.to_table}</div>
+                        <div className="mt-1 truncate text-xs text-cyan-700 dark:text-cyan-100">{relationship.from_column}{" -> "}{relationship.to_column}</div>
+                      </button>
+                    );
+                  })}
                   {!graph.visibleRelationships.length ? (
-                    <div className="rounded-md border border-dashed border-white/10 p-4 text-sm text-slate-500">
+                    <div className="rounded-md border border-dashed border-slate-300 p-4 text-sm text-slate-500 dark:border-white/10">
                       No relationship edges in the current preview.
                     </div>
                   ) : null}

@@ -230,5 +230,10 @@ body {
 .react-flow__attribution { display: none; }
 .react-flow__edge-textbg { fill: rgba(2, 6, 23, 0.9); }
 .react-flow__edge-text { fill: #e2e8f0; font-size: 11px; }
+.light .react-flow__edge-textbg { fill: rgba(255, 255, 255, 0.94); }
+.light .react-flow__edge-text { fill: #0f172a; }
+.light .react-flow__controls { border-color: rgba(15, 23, 42, 0.12); background: rgba(255, 255, 255, 0.94); }
+.light .react-flow__controls-button { background: rgba(255, 255, 255, 0.95); border-bottom-color: rgba(15, 23, 42, 0.1); color: #0f172a; fill: #0f172a; }
+.light .react-flow__controls-button:hover { background: rgba(226, 232, 240, 0.7); }
 .scrollbar-thin::-webkit-scrollbar { height: 8px; width: 8px; }
 .scrollbar-thin::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.35); border-radius: 999px; }

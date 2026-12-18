@@ -6,6 +6,32 @@ import type { CopilotResponse } from "@/features/api/types";
 
 type ThemeMode = "dark" | "light";
 
+export type WorkspacePreferences = {
+  confidenceThreshold: number;
+  validationStrictness: "low" | "medium" | "high";
+  requireJoinExplanation: boolean;
+  clarificationMode: boolean;
+  tableContextPriority: "balanced" | "precision" | "coverage";
+  relationshipContextPriority: "balanced" | "direct" | "multi-hop";
+  smartContextSelection: boolean;
+  validationAlerts: boolean;
+  schemaRequestUpdates: boolean;
+  auditLogCapture: boolean;
+};
+
+export const defaultWorkspacePreferences: WorkspacePreferences = {
+  confidenceThreshold: 70,
+  validationStrictness: "high",
+  requireJoinExplanation: true,
+  clarificationMode: true,
+  tableContextPriority: "balanced",
+  relationshipContextPriority: "balanced",
+  smartContextSelection: true,
+  validationAlerts: true,
+  schemaRequestUpdates: true,
+  auditLogCapture: true
+};
+
 type CopilotState = {
   sidebarCollapsed: boolean;
   mobileSidebarOpen: boolean;
@@ -13,6 +39,8 @@ type CopilotState = {
   theme: ThemeMode;
   history: CopilotResponse[];
   activeResponse?: CopilotResponse;
+  preferences: WorkspacePreferences;
+  notificationsLastReadAt: number;
   setSidebarCollapsed: (value: boolean) => void;
   setMobileSidebarOpen: (value: boolean) => void;
   setCommandPaletteOpen: (value: boolean) => void;
@@ -21,6 +49,9 @@ type CopilotState = {
   setActiveResponse: (response?: CopilotResponse) => void;
   deleteResponse: (index: number) => void;
   clearHistory: () => void;
+  updatePreferences: (patch: Partial<WorkspacePreferences>) => void;
+  resetPreferences: () => void;
+  markNotificationsRead: () => void;
 };
 
 export const useCopilotStore = create<CopilotState>()(
@@ -31,6 +62,8 @@ export const useCopilotStore = create<CopilotState>()(
       commandPaletteOpen: false,
       theme: "dark",
       history: [],
+      preferences: defaultWorkspacePreferences,
+      notificationsLastReadAt: 0,
       setSidebarCollapsed: (value) => set({ sidebarCollapsed: value }),
       setMobileSidebarOpen: (value) => set({ mobileSidebarOpen: value }),
       setCommandPaletteOpen: (value) => set({ commandPaletteOpen: value }),
@@ -51,7 +84,13 @@ export const useCopilotStore = create<CopilotState>()(
               : nextHistory.at(-1)
           };
         }),
-      clearHistory: () => set({ history: [], activeResponse: undefined })
+      clearHistory: () => set({ history: [], activeResponse: undefined }),
+      updatePreferences: (patch) =>
+        set((state) => ({
+          preferences: { ...state.preferences, ...patch }
+        })),
+      resetPreferences: () => set({ preferences: defaultWorkspacePreferences }),
+      markNotificationsRead: () => set({ notificationsLastReadAt: Date.now() })
     }),
     {
       name: "sql-copilot-ui",
@@ -59,7 +98,9 @@ export const useCopilotStore = create<CopilotState>()(
         sidebarCollapsed: state.sidebarCollapsed,
         theme: state.theme,
         history: state.history,
-        activeResponse: state.activeResponse
+        activeResponse: state.activeResponse,
+        preferences: state.preferences,
+        notificationsLastReadAt: state.notificationsLastReadAt
       })
     }
   )

@@ -2,7 +2,25 @@
 
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "framer-motion";
-import { Bot, Clock, Copy, Download, Mic, Search, Send, Sparkles, Square, Trash2, UserRound, X } from "lucide-react";
+import {
+  Bot,
+  Braces,
+  Check,
+  Clock,
+  Copy,
+  Download,
+  Mic,
+  PlayCircle,
+  Search,
+  Send,
+  Sparkles,
+  Square,
+  Trash2,
+  UserRound,
+  X,
+  Zap
+} from "lucide-react";
+import { useRouter } from "next/navigation";
 import type React from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { generateSql, getSchemaCatalog } from "@/features/api/client";
@@ -17,6 +35,7 @@ import { ExplainabilityPanel } from "./explainability-panel";
 import { Badge } from "@/components/ui/badge";
 import type { CopilotResponse, SchemaCatalogColumn, SchemaCatalogTable } from "@/features/api/types";
 import { SQL_LANGUAGES, type SqlLanguage } from "@/lib/sql-language";
+import { cn } from "@/lib/utils";
 
 const fallbackPrompts = [
   "Show available associates by business unit",
@@ -79,11 +98,13 @@ function uniquePrompts(items: string[], limit = 14) {
 }
 
 export function CopilotChat() {
+  const router = useRouter();
   const [query, setQuery] = useState("");
   const [pendingQuery, setPendingQuery] = useState("");
   const [historyFilter, setHistoryFilter] = useState("");
   const [language, setLanguage] = useState<SqlLanguage>("sql");
   const [mobileReview, setMobileReview] = useState<CopilotResponse | null>(null);
+  const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
   const scrollAnchorRef = useRef<HTMLDivElement>(null);
   const history = useCopilotStore((state) => state.history);
   const activeResponse = useCopilotStore((state) => state.activeResponse);
@@ -93,6 +114,15 @@ export function CopilotChat() {
   const clearHistory = useCopilotStore((state) => state.clearHistory);
   const pushToast = useToastStore((state) => state.pushToast);
   const submitRef = useRef<(value: string) => void>(() => undefined);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const preset = new URLSearchParams(window.location.search).get("q");
+    if (preset) {
+      setQuery(preset);
+    }
+  }, []);
+
   const schemaQuery = useQuery({
     queryKey: ["schema-catalog", "copilot-prompts"],
     queryFn: getSchemaCatalog,
@@ -175,15 +205,14 @@ export function CopilotChat() {
     scrollAnchorRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [history, mutation.isPending]);
 
-  const copySql = async (sql: string) => {
+  const copySql = async (sql: string, index: number) => {
     await navigator.clipboard.writeText(sql);
+    setCopiedIndex(index);
+    window.setTimeout(() => setCopiedIndex((curr) => (curr === index ? null : curr)), 1500);
     pushToast({ title: "SQL copied", variant: "success" });
   };
 
   const exportHistory = () => {
-    // Keep exports useful to the person who asked the questions. The browser
-    // history also carries UI telemetry, validation details, and provider
-    // metadata, none of which belongs in a SQL hand-off.
     const statements = history
       .filter((item) => isSqlAnswer(item) && item.insights.valid && !item.insights.generic_sql)
       .map((item) => item.sql.trim())
@@ -208,6 +237,7 @@ export function CopilotChat() {
         <CardHeader className="flex shrink-0 flex-col gap-2 px-3 py-2 sm:flex-row sm:items-center sm:justify-between sm:px-4">
           <div className="flex flex-wrap items-center gap-2">
             <CardTitle>Conversation</CardTitle>
+            {history.length ? <Badge tone="slate">{history.length}</Badge> : null}
           </div>
           <div className="flex min-w-0 flex-1 items-center gap-2 sm:max-w-md">
             <div className="relative min-w-0 flex-1">
@@ -231,69 +261,132 @@ export function CopilotChat() {
         <CardContent className="flex min-h-0 flex-1 flex-col p-0">
           <div className="min-h-[240px] max-h-[52dvh] flex-none space-y-3 overflow-y-auto overscroll-y-auto px-2.5 py-3 touch-pan-y sm:px-3 xl:min-h-0 xl:max-h-none xl:flex-1 xl:overscroll-contain scrollbar-thin">
             <AnimatePresence>
-              {filteredHistory.map(({ item, index }) => (
-                <motion.div key={`${index}-${item.query}-${item.insights.confidence}`} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="space-y-2">
-                  <Message icon={<UserRound className="h-4 w-4" />} tone="user">{item.query}</Message>
-                  <Message icon={<Bot className="h-4 w-4" />} tone="assistant">
-                    <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex flex-wrap gap-2">
-                        <Badge tone={item.insights.generic_sql ? "amber" : item.insights.valid ? "emerald" : "amber"}>
-                          {item.insights.generic_sql ? "Draft SQL" : isSqlAnswer(item) ? (item.insights.valid ? "Reviewed SQL" : "Needs review") : "Schema reference"}
-                        </Badge>
-                        {isSqlAnswer(item) ? <Badge tone="indigo">{item.insights.generic_sql ? `${item.insights.confidence}% draft confidence` : `${item.insights.confidence}% confidence`}</Badge> : <Badge tone="slate">No SQL generated</Badge>}
-                        {item.insights.target_language && item.insights.target_language !== "sql" ? <Badge tone="cyan">{SQL_LANGUAGES.find((option) => option.value === item.insights.target_language)?.label ?? item.insights.target_language}</Badge> : null}
-                        {item.insights.cache_hit ? <Badge tone="cyan">Saved answer</Badge> : null}
-                        {(item.insights.repair_attempts ?? 0) > 0 ? <Badge tone="amber">{item.insights.repair_attempts} refinement{item.insights.repair_attempts === 1 ? "" : "s"}</Badge> : null}
+              {filteredHistory.map(({ item, index }) => {
+                const isActive = activeResponse === item || (activeResponse?.query === item.query && activeResponse?.sql === item.sql);
+                const sqlReady = isSqlAnswer(item);
+                const clarificationOptions = item.insights.clarification_options ?? [];
+                return (
+                  <motion.div key={`${index}-${item.query}-${item.insights.confidence}`} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="space-y-2">
+                    <Message icon={<UserRound className="h-4 w-4" />} tone="user">{item.query}</Message>
+                    <Message icon={<Bot className="h-4 w-4" />} tone="assistant" active={isActive}>
+                      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap gap-2">
+                          <Badge tone={item.insights.generic_sql ? "amber" : item.insights.valid ? "emerald" : "amber"}>
+                            {item.insights.generic_sql ? "Draft SQL" : sqlReady ? (item.insights.valid ? "Reviewed SQL" : "Needs review") : "Schema reference"}
+                          </Badge>
+                          {sqlReady ? <Badge tone="indigo">{item.insights.generic_sql ? `${item.insights.confidence}% draft confidence` : `${item.insights.confidence}% confidence`}</Badge> : <Badge tone="slate">No SQL generated</Badge>}
+                          {item.insights.target_language && item.insights.target_language !== "sql" ? <Badge tone="cyan">{SQL_LANGUAGES.find((option) => option.value === item.insights.target_language)?.label ?? item.insights.target_language}</Badge> : null}
+                          {item.insights.cache_hit ? <Badge tone="cyan">Saved answer</Badge> : null}
+                          {(item.insights.repair_attempts ?? 0) > 0 ? <Badge tone="amber">{item.insights.repair_attempts} refinement{item.insights.repair_attempts === 1 ? "" : "s"}</Badge> : null}
+                        </div>
+                        <div className="flex items-center gap-1">
+                          <Button variant={isActive ? "outline" : "ghost"} className="h-8 px-2" onClick={() => setActiveResponse(item)} aria-label="Open decision trail" title="Inspect decision trail">
+                            <Sparkles className="h-4 w-4" />
+                          </Button>
+                          <Button variant="ghost" className="h-8 px-2" onClick={() => void copySql(item.sql, index)} aria-label="Copy SQL" title="Copy SQL">
+                            {copiedIndex === index ? <Check className="h-4 w-4 text-emerald-500 dark:text-emerald-300" /> : <Copy className="h-4 w-4" />}
+                          </Button>
+                          <Button variant="ghost" className="h-8 px-2" onClick={() => deleteResponse(index)} aria-label="Delete chat" title="Delete chat">
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
                       </div>
-                      <div className="flex items-center gap-1">
-                        <Button variant="ghost" className="h-8 px-2" onClick={() => setActiveResponse(item)} aria-label="Open decision trail">
-                          <Sparkles className="h-4 w-4" />
-                        </Button>
-                        <Button variant="ghost" className="h-8 px-2" onClick={() => copySql(item.sql)} aria-label="Copy SQL">
-                          <Copy className="h-4 w-4" />
-                        </Button>
-                        <Button variant="ghost" className="h-8 px-2" onClick={() => deleteResponse(index)} aria-label="Delete chat">
-                          <Trash2 className="h-4 w-4" />
+                      <div className="mb-2 flex items-center justify-between gap-2 rounded-lg border border-cyan-300/20 bg-cyan-300/10 p-2 xl:hidden">
+                        <div className="min-w-0"><div className="text-xs font-semibold text-cyan-800 dark:text-cyan-100">Review this answer</div><div className="text-[11px] text-slate-500 dark:text-slate-400">Scores, checks, and workflow</div></div>
+                        <Button variant="outline" className="h-8 shrink-0 px-2.5 text-xs" onClick={() => setMobileReview(item)}>
+                          <Sparkles className="h-3.5 w-3.5" />
+                          View review
                         </Button>
                       </div>
-                    </div>
-                    <div className="mb-2 flex items-center justify-between gap-2 rounded-lg border border-cyan-300/20 bg-cyan-300/10 p-2 xl:hidden">
-                      <div className="min-w-0"><div className="text-xs font-semibold text-cyan-100">Review this answer</div><div className="text-[11px] text-slate-400">Scores, checks, and workflow</div></div>
-                      <Button variant="outline" className="h-8 shrink-0 px-2.5 text-xs" onClick={() => setMobileReview(item)}>
-                        <Sparkles className="h-3.5 w-3.5" />
-                        View review
-                      </Button>
-                    </div>
-                    <SqlBlock sql={item.sql} />
-                    {item.insights.generic_sql ? <div className="mt-2 rounded-md border border-amber-300/20 bg-amber-300/10 px-3 py-2 text-xs text-amber-100">This is a generic SQL draft. Connect or register the target schema before it can be treated as reviewed SQL.</div> : null}
-                    {index === history.length - 1 && suggestions.length ? <div className="mt-3 border-t border-white/10 pt-3 xl:hidden"><div className="mb-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500">Recommended next questions</div><div className="flex max-w-full gap-2 overflow-x-auto pb-1 scrollbar-thin">{suggestions.slice(0, 4).map((suggestion) => <Button key={suggestion} variant="outline" className="h-8 shrink-0 px-2.5 text-xs" onClick={() => submit(suggestion)} disabled={mutation.isPending}>{suggestion}</Button>)}</div></div> : null}
-                  </Message>
-                </motion.div>
-              ))}
+                      <SqlBlock sql={item.sql} />
+                      {sqlReady ? (
+                        <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                          <Button
+                            variant="outline"
+                            className="h-7 px-2.5 text-xs"
+                            onClick={() => {
+                              setActiveResponse(item);
+                              router.push("/execution");
+                            }}
+                          >
+                            <PlayCircle className="h-3.5 w-3.5" />
+                            Run preview
+                          </Button>
+                          <Button
+                            variant="outline"
+                            className="h-7 px-2.5 text-xs"
+                            onClick={() => {
+                              setActiveResponse(item);
+                              router.push("/planner");
+                            }}
+                          >
+                            <Braces className="h-3.5 w-3.5" />
+                            Inspect plan
+                          </Button>
+                          <Button
+                            variant="outline"
+                            className="h-7 px-2.5 text-xs"
+                            onClick={() => {
+                              setActiveResponse(item);
+                              router.push("/optimizer");
+                            }}
+                          >
+                            <Zap className="h-3.5 w-3.5" />
+                            Optimizer
+                          </Button>
+                        </div>
+                      ) : null}
+                      {clarificationOptions.length ? (
+                        <div className="mt-2.5 rounded-lg border border-amber-300/25 bg-amber-500/10 p-2.5">
+                          <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-amber-800 dark:text-amber-200">
+                            Clarification options
+                          </div>
+                          <div className="flex flex-wrap gap-1.5">
+                            {clarificationOptions.map((option) => (
+                              <Button
+                                key={option}
+                                variant="outline"
+                                className="h-7 px-2.5 text-xs"
+                                onClick={() => submit(`${item.query} (${option})`)}
+                                disabled={mutation.isPending}
+                              >
+                                {option}
+                              </Button>
+                            ))}
+                          </div>
+                        </div>
+                      ) : null}
+                      {item.insights.generic_sql ? <div className="mt-2 rounded-md border border-amber-300/20 bg-amber-300/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-100">This is a generic SQL draft. Connect or register the target schema before it can be treated as reviewed SQL.</div> : null}
+                      {index === history.length - 1 && suggestions.length ? <div className="mt-3 border-t border-slate-200/80 pt-3 dark:border-white/10 xl:hidden"><div className="mb-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500">Recommended next questions</div><div className="flex max-w-full gap-2 overflow-x-auto pb-1 scrollbar-thin">{suggestions.slice(0, 4).map((suggestion) => <Button key={suggestion} variant="outline" className="h-8 shrink-0 px-2.5 text-xs" onClick={() => submit(suggestion)} disabled={mutation.isPending}>{suggestion}</Button>)}</div></div> : null}
+                    </Message>
+                  </motion.div>
+                );
+              })}
             </AnimatePresence>
             {pendingQuery ? <Message icon={<UserRound className="h-4 w-4" />} tone="user">{pendingQuery}</Message> : null}
             {mutation.isPending ? (
               <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="flex gap-3">
-                <div className="mt-1 text-cyan-200"><Bot className="h-4 w-4" /></div>
-                <div className="flex min-w-0 flex-1 items-center gap-3 rounded-lg border border-cyan-300/20 bg-cyan-300/10 p-3 text-sm text-cyan-100">
+                <div className="mt-1 text-cyan-600 dark:text-cyan-200"><Bot className="h-4 w-4" /></div>
+                <div className="flex min-w-0 flex-1 items-center gap-3 rounded-lg border border-cyan-300/30 bg-cyan-300/10 p-3 text-sm text-cyan-800 dark:text-cyan-100">
                   <Clock className="h-4 w-4 animate-spin" />
                   Reviewing your request, building the query, and checking it for safety...
                 </div>
               </motion.div>
             ) : null}
             {history.length > 0 && !filteredHistory.length && (
-              <div className="flex min-h-32 items-center justify-center rounded-lg border border-dashed border-white/10 px-4 text-center text-sm text-slate-500">
+              <div className="flex min-h-32 items-center justify-center rounded-lg border border-dashed border-slate-300 px-4 text-center text-sm text-slate-500 dark:border-white/10">
                 No chats match the current search.
               </div>
             )}
             {!history.length && !pendingQuery && (
-              <div className="flex min-h-48 items-center justify-center rounded-lg border border-dashed border-white/10 px-4 text-center text-sm text-slate-500">
-                Ask a business question to generate a reviewed SQL query.
+              <div className="flex min-h-48 flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-slate-300 px-4 text-center text-sm text-slate-500 dark:border-white/10">
+                <Sparkles className="h-5 w-5 text-cyan-500" />
+                <span>Ask a business question or pick a suggested prompt below to generate a reviewed SQL query.</span>
               </div>
             )}
             <div ref={scrollAnchorRef} />
           </div>
-          <div className="sticky bottom-0 shrink-0 border-t border-white/10 bg-slate-950/92 p-2.5 backdrop-blur-xl">
+          <div className="sticky bottom-0 shrink-0 border-t border-slate-200/80 bg-white/95 p-2.5 backdrop-blur-xl dark:border-white/10 dark:bg-slate-950/92">
             <div className="mb-1.5 flex max-w-full gap-1.5 overflow-x-auto pb-1 scrollbar-thin">
               {suggestions.map((item) => (
                 <Button key={item} variant="outline" className="h-7 shrink-0 px-2.5 text-xs" onClick={() => submit(item)} disabled={mutation.isPending}>
@@ -302,20 +395,34 @@ export function CopilotChat() {
                 </Button>
               ))}
             </div>
-            <Textarea
-              className="max-h-40 min-h-[92px] resize-y break-words p-3 text-sm leading-5"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === "Enter" && !event.shiftKey) {
-                  event.preventDefault();
-                  submit();
-                }
-              }}
-              placeholder="Ask for SQL in natural language"
-            />
+            <div className="relative">
+              <Textarea
+                className="max-h-40 min-h-[92px] resize-y break-words p-3 pr-9 text-sm leading-5"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" && !event.shiftKey) {
+                    event.preventDefault();
+                    submit();
+                  }
+                }}
+                placeholder="Ask for SQL in natural language"
+              />
+              {query ? (
+                <button
+                  type="button"
+                  onClick={() => setQuery("")}
+                  aria-label="Clear prompt"
+                  className="absolute right-2.5 top-2.5 rounded p-1 text-slate-400 hover:bg-slate-200/70 hover:text-slate-800 dark:hover:bg-white/10 dark:hover:text-white"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              ) : null}
+            </div>
             <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-xs text-slate-500">{voice.isListening ? "Voice stays on until you stop it. Completed speech sends automatically." : "Speak or type a business question"}</div>
+              <div className="flex items-center gap-2 text-xs text-slate-500">
+                {voice.isListening ? "Voice stays on until you stop it. Completed speech sends automatically." : "Enter to generate · Shift+Enter for newline"}
+              </div>
               <div className="flex items-center gap-2">
                 <label className="sr-only" htmlFor="copilot-language">SQL language</label>
                 <select
@@ -338,12 +445,12 @@ export function CopilotChat() {
                   aria-label={voice.isListening ? "Stop live voice input" : "Start live voice input"}
                   title={voice.isListening ? "Stop live voice input" : "Start live voice input"}
                 >
-                  {voice.isListening ? <Square className="h-4 w-4 text-rose-300" /> : <Mic className="h-4 w-4" />}
+                  {voice.isListening ? <Square className="h-4 w-4 text-rose-400" /> : <Mic className="h-4 w-4" />}
                   {voice.isListening ? "Listening" : "Voice"}
                 </Button>
                 <Button onClick={() => submit()} disabled={mutation.isPending}>
-                <Send className="h-4 w-4" />
-                {mutation.isPending ? "Generating" : language === "plsql" ? "Generate PL/SQL" : "Generate SQL"}
+                  <Send className="h-4 w-4" />
+                  {mutation.isPending ? "Generating" : language === "plsql" ? "Generate PL/SQL" : "Generate SQL"}
                 </Button>
               </div>
             </div>
@@ -363,9 +470,9 @@ export function CopilotChat() {
         {mobileReview ? (
           <motion.div className="fixed inset-0 z-50 xl:hidden" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
             <button className="absolute inset-0 bg-slate-950/75 backdrop-blur-sm" onClick={() => setMobileReview(null)} aria-label="Close query review" />
-            <motion.section role="dialog" aria-modal="true" aria-label="Query review" className="absolute inset-x-0 bottom-0 flex h-[88dvh] flex-col overflow-hidden rounded-t-3xl border border-white/10 bg-slate-950 shadow-2xl" initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }} transition={{ type: "spring", damping: 28, stiffness: 300 }}>
-              <div className="flex shrink-0 items-center justify-between border-b border-white/10 px-4 py-3">
-                <div><div className="text-[10px] font-semibold uppercase tracking-[0.16em] text-cyan-300">Answer review</div><div className="mt-0.5 text-sm font-semibold text-white">Query review</div></div>
+            <motion.section role="dialog" aria-modal="true" aria-label="Query review" className="absolute inset-x-0 bottom-0 flex h-[88dvh] flex-col overflow-hidden rounded-t-3xl border border-slate-200/80 bg-white shadow-2xl dark:border-white/10 dark:bg-slate-950" initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }} transition={{ type: "spring", damping: 28, stiffness: 300 }}>
+              <div className="flex shrink-0 items-center justify-between border-b border-slate-200/80 px-4 py-3 dark:border-white/10">
+                <div><div className="text-[10px] font-semibold uppercase tracking-[0.16em] text-cyan-600 dark:text-cyan-300">Answer review</div><div className="mt-0.5 text-sm font-semibold text-slate-950 dark:text-white">Query review</div></div>
                 <Button variant="ghost" className="h-8 w-8 px-0" onClick={() => setMobileReview(null)} aria-label="Close review"><X className="h-4 w-4" /></Button>
               </div>
               <div className="min-h-0 flex-1 p-3"><ExplainabilityPanel response={mobileReview} /></div>
@@ -377,11 +484,29 @@ export function CopilotChat() {
   );
 }
 
-function Message({ icon, tone, children }: { icon: React.ReactNode; tone: "user" | "assistant"; children: React.ReactNode }) {
+function Message({
+  icon,
+  tone,
+  active = false,
+  children
+}: {
+  icon: React.ReactNode;
+  tone: "user" | "assistant";
+  active?: boolean;
+  children: React.ReactNode;
+}) {
   return (
     <div className="flex gap-2">
-      <div className={tone === "user" ? "mt-1 text-indigo-200" : "mt-1 text-cyan-200"}>{icon}</div>
-      <div className="min-w-0 flex-1 overflow-hidden break-words rounded-lg border border-white/10 bg-white/[0.04] p-3 text-sm text-slate-100">{children}</div>
+      <div className={tone === "user" ? "mt-1 text-indigo-600 dark:text-indigo-200" : "mt-1 text-cyan-600 dark:text-cyan-200"}>{icon}</div>
+      <div
+        className={cn(
+          "min-w-0 flex-1 overflow-hidden break-words rounded-lg border p-3 text-sm transition",
+          "border-slate-200/80 bg-slate-50/80 text-slate-900 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-100",
+          active && "ring-1 ring-cyan-400/50 border-cyan-400/40"
+        )}
+      >
+        {children}
+      </div>
     </div>
   );
 }
