@@ -5,7 +5,6 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { motion } from "framer-motion";
 import {
   ArrowUpRight,
-  Bot,
   Braces,
   CalendarDays,
   CheckCircle2,
@@ -17,15 +16,18 @@ import {
   LayoutDashboard,
   Network,
   RefreshCw,
+  Search,
+  Send,
   ShieldCheck,
+  Sparkles,
   Timer,
   Wrench,
   Zap,
-  type LucideIcon,
   X
 } from "lucide-react";
 import Link from "next/link";
 import type { Route } from "next";
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import ReactFlow, {
   Background,
@@ -49,7 +51,8 @@ import { getMetrics, getRelationships } from "@/features/api/client";
 import type { FeedbackTrendPoint, RelationshipResponse, SchemaRelationship } from "@/features/api/types";
 import { useAuth } from "@/features/auth/auth-provider";
 import { cn } from "@/lib/utils";
-import { Icon3D, type Icon3DTone } from "@/components/ui/icon-3d";
+import { Icon3D, type Icon3DTone, type IconComponent } from "@/components/ui/icon-3d";
+import { CopilotIcon } from "@/components/ui/copilot-icon";
 
 const ranges = [
   { key: "day", label: "Day", days: 1, helper: "Last 24 hours" },
@@ -69,7 +72,7 @@ type DashboardMetric = {
   value: string;
   helper: string;
   detail: string;
-  icon: LucideIcon;
+  icon: IconComponent;
   tone: Icon3DTone;
   actionHref?: Route;
   actionLabel?: string;
@@ -124,8 +127,12 @@ function readPersistedRange() {
 
 export default function DashboardPage() {
   const { user } = useAuth();
+  const router = useRouter();
   const [range, setRange] = useState<RangeKey>("week");
   const [activityScope, setActivityScope] = useState<ActivityScope>("all");
+  const [activityStatus, setActivityStatus] = useState<"all" | "valid" | "review">("all");
+  const [activitySearch, setActivitySearch] = useState("");
+  const [quickPrompt, setQuickPrompt] = useState("");
   const [rangeHydrated, setRangeHydrated] = useState(false);
   const [activeMetricKey, setActiveMetricKey] = useState<string | null>(null);
   const [selectedEvent, setSelectedEvent] = useState<FeedbackTrendPoint | null>(null);
@@ -293,7 +300,7 @@ export default function DashboardPage() {
       value: percent(filteredTrend.length ? average(filteredTrend.map((point) => point.intent_score)) : metrics?.agent_telemetry?.intent_accuracy ?? 0),
       helper: "Intent classifier signal",
       detail: "Average request confidence from the evaluation rows in the current range.",
-      icon: Bot,
+      icon: CopilotIcon,
       tone: "cyan",
       actionHref: "/planner",
       actionLabel: "Open Planner"
@@ -370,6 +377,61 @@ export default function DashboardPage() {
   ];
 
   const activeMetric = [...stats, ...schemaStats, ...telemetryStats, ...growthStats].find((item) => item.key === activeMetricKey) ?? null;
+
+  const visibleActivity = useMemo(() => {
+    const term = activitySearch.trim().toLowerCase();
+    return filteredTrend
+      .filter((item) => {
+        if (activityStatus === "valid" && !item.valid) return false;
+        if (activityStatus === "review" && item.valid) return false;
+        if (term && !item.query.toLowerCase().includes(term)) return false;
+        return true;
+      })
+      .slice(-6)
+      .reverse();
+  }, [activitySearch, activityStatus, filteredTrend]);
+
+  const healthBreakdown = useMemo(() => {
+    const total = filteredTrend.length || 1;
+    const high = filteredTrend.filter((item) => item.confidence >= 85).length;
+    const mid = filteredTrend.filter((item) => item.confidence >= 65 && item.confidence < 85).length;
+    const low = filteredTrend.filter((item) => item.confidence < 65).length;
+    const direct = filteredTrend.filter((item) => !item.fallback_used).length;
+    const fallback = filteredTrend.filter((item) => item.fallback_used).length;
+    const latencies = filteredTrend.map((item) => Math.round(item.latency_ms ?? item.execution_time * 1000)).filter((n) => Number.isFinite(n));
+    return {
+      total: filteredTrend.length,
+      high,
+      mid,
+      low,
+      highPct: filteredTrend.length ? Math.round((high / total) * 100) : 0,
+      midPct: filteredTrend.length ? Math.round((mid / total) * 100) : 0,
+      lowPct: filteredTrend.length ? Math.round((low / total) * 100) : 0,
+      direct,
+      fallback,
+      fastestMs: latencies.length ? Math.min(...latencies) : 0,
+      slowestMs: latencies.length ? Math.max(...latencies) : 0
+    };
+  }, [filteredTrend]);
+
+  const quickPrompts = useMemo(() => {
+    const base = [
+      "List Clients",
+      "Show Employees from this month",
+      "Active associate assignments by project",
+      "Customers with unpaid invoices"
+    ];
+    const tablePrompts = (schemaQuery.data?.tables ?? [])
+      .slice(0, 2)
+      .map((tbl) => `List ${tbl.replace(/_/g, " ")}`);
+    return [...new Set([...base, ...tablePrompts])].slice(0, 5);
+  }, [schemaQuery.data?.tables]);
+
+  const launchPrompt = (promptText = quickPrompt) => {
+    const cleaned = promptText.trim();
+    if (!cleaned) return;
+    router.push(`/copilot?q=${encodeURIComponent(cleaned)}` as Route);
+  };
 
   return (
     <AppShell>
@@ -509,41 +571,155 @@ export default function DashboardPage() {
           />
           <AnalyticsChart trend={filteredTrend} scopeLabel={scopeLabel} />
         </div>
-        <Card className="h-full">
-          <CardContent>
-            <div className="mb-4 flex items-center justify-between">
+        <Card className="flex h-full flex-col">
+          <CardContent className="flex h-full flex-col">
+            <div className="mb-3 flex items-center justify-between gap-2">
               <div className="text-sm font-semibold text-slate-950 dark:text-white">Recent activity</div>
               <Badge tone="cyan">{percent(rangeMetrics.successRate)} success</Badge>
             </div>
-            {filteredTrend.slice(-6).reverse().map((item, index) => (
-              <button
-                key={`${item.query}-${item.timestamp}-${index}`}
-                type="button"
-                className="block w-full border-b border-slate-200/80 py-3 text-left transition last:border-0 hover:bg-slate-900/[0.04] focus:outline-none focus:ring-2 focus:ring-cyan-300/30 dark:border-white/10 dark:hover:bg-white/[0.03]"
-                onClick={() => {
-                  setSelectedEvent(item);
-                  setActiveMetricKey("sql_accuracy");
-                }}
-              >
-                <div className="line-clamp-1 px-1 text-sm text-slate-900 dark:text-slate-200">{item.query}</div>
-                <div className="mt-2 flex flex-wrap items-center gap-2 px-1 text-xs text-slate-500">
-                  <Icon3D icon={item.valid ? CheckCircle2 : FileCode2} tone={item.valid ? "emerald" : "amber"} size="xs" />
-                  <Badge tone={item.valid ? "emerald" : "amber"} className="h-6">{item.valid ? "Valid" : "Review"}</Badge>
-                  {item.visibility === "confidential" ? <Badge tone="indigo" className="h-6">Admin only</Badge> : null}
-                  {item.fallback_used ? <Badge tone="amber" className="h-6">Alternative plan</Badge> : null}
-                  <span>{Math.round(item.confidence)}% confidence</span>
-                  <span>{Math.round(item.latency_ms ?? item.execution_time * 1000)}ms</span>
-                </div>
-              </button>
-            ))}
-            {!filteredTrend.length ? (
-              <div className="rounded-md border border-dashed border-white/10 p-6 text-center text-sm text-slate-500">
-                No query activity exists in the selected range.
+            <div className="mb-2.5 flex flex-wrap items-center gap-1.5">
+              <div className="relative min-w-0 flex-1">
+                <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3 w-3 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="text"
+                  value={activitySearch}
+                  onChange={(event) => setActivitySearch(event.target.value)}
+                  placeholder="Filter activity..."
+                  aria-label="Filter recent activity"
+                  className="h-7 w-full rounded-lg border border-slate-200/90 bg-slate-50/90 pl-7 pr-2 text-xs text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-cyan-400 dark:border-white/10 dark:bg-white/[0.04] dark:text-white"
+                />
               </div>
-            ) : null}
+              <div className="flex shrink-0 items-center gap-1 rounded-lg border border-slate-200/80 bg-slate-100/80 p-0.5 dark:border-white/10 dark:bg-white/[0.04]">
+                {(["all", "valid", "review"] as const).map((status) => (
+                  <button
+                    key={status}
+                    type="button"
+                    onClick={() => setActivityStatus(status)}
+                    className={cn(
+                      "rounded-md px-2 py-0.5 text-[10px] font-semibold capitalize transition",
+                      activityStatus === status
+                        ? "bg-white text-slate-950 shadow-sm dark:bg-cyan-400/20 dark:text-cyan-100"
+                        : "text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
+                    )}
+                  >
+                    {status}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="min-h-0 flex-1">
+              {visibleActivity.map((item, index) => (
+                <button
+                  key={`${item.query}-${item.timestamp}-${index}`}
+                  type="button"
+                  className="block w-full border-b border-slate-200/80 py-2.5 text-left transition last:border-0 hover:bg-slate-900/[0.04] focus:outline-none focus:ring-2 focus:ring-cyan-300/30 dark:border-white/10 dark:hover:bg-white/[0.03]"
+                  onClick={() => {
+                    setSelectedEvent(item);
+                    setActiveMetricKey("sql_accuracy");
+                  }}
+                >
+                  <div className="line-clamp-1 px-1 text-sm text-slate-900 dark:text-slate-200">{item.query}</div>
+                  <div className="mt-1.5 flex flex-wrap items-center gap-2 px-1 text-xs text-slate-500">
+                    <Icon3D icon={item.valid ? CheckCircle2 : FileCode2} tone={item.valid ? "emerald" : "amber"} size="xs" />
+                    <Badge tone={item.valid ? "emerald" : "amber"} className="h-5 text-[10px]">{item.valid ? "Valid" : "Review"}</Badge>
+                    {item.visibility === "confidential" ? <Badge tone="indigo" className="h-5 text-[10px]">Admin only</Badge> : null}
+                    {item.fallback_used ? <Badge tone="amber" className="h-5 text-[10px]">Alternative plan</Badge> : null}
+                    <span>{Math.round(item.confidence)}%</span>
+                    <span>{Math.round(item.latency_ms ?? item.execution_time * 1000)}ms</span>
+                  </div>
+                </button>
+              ))}
+              {!visibleActivity.length ? (
+                <div className="rounded-lg border border-dashed border-slate-300 p-6 text-center text-xs text-slate-500 dark:border-white/10">
+                  {filteredTrend.length ? "No activity matches this filter." : "No query activity exists in the selected range."}
+                </div>
+              ) : null}
+            </div>
           </CardContent>
         </Card>
       </motion.div>
+      <div className="mt-3 grid gap-3 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+        <Card className="relative overflow-hidden border-cyan-400/20">
+          <div className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-cyan-400 via-sky-400 to-indigo-500" />
+          <CardContent className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Icon3D icon={CopilotIcon} tone="cyan" size="xs" />
+                <div>
+                  <div className="text-sm font-semibold text-slate-950 dark:text-white">Quick SQL launcher</div>
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400">Jump straight into Copilot with any question</div>
+                </div>
+              </div>
+              <Badge tone="cyan" className="gap-1">
+                <Sparkles className="h-3 w-3" />
+                Instant start
+              </Badge>
+            </div>
+            <form
+              className="flex flex-col gap-2 sm:flex-row"
+              onSubmit={(event) => {
+                event.preventDefault();
+                launchPrompt();
+              }}
+            >
+              <input
+                type="text"
+                value={quickPrompt}
+                onChange={(event) => setQuickPrompt(event.target.value)}
+                placeholder="Ask e.g. 'Show employees from this month'..."
+                aria-label="Quick SQL prompt"
+                className="h-10 min-w-0 flex-1 rounded-xl border border-slate-200/90 bg-slate-50/90 px-3.5 text-sm text-slate-950 outline-none transition placeholder:text-slate-400 focus:border-cyan-400 focus:bg-white focus:ring-2 focus:ring-cyan-400/20 dark:border-white/10 dark:bg-slate-900/60 dark:text-white dark:focus:bg-slate-900"
+              />
+              <Button type="submit" className="h-10 shrink-0 whitespace-nowrap px-4" disabled={!quickPrompt.trim()}>
+                <Send className="h-3.5 w-3.5" />
+                Run in Copilot
+              </Button>
+            </form>
+            <div className="flex flex-wrap gap-1.5">
+              {quickPrompts.map((prompt) => (
+                <button
+                  key={prompt}
+                  type="button"
+                  onClick={() => launchPrompt(prompt)}
+                  className="inline-flex items-center gap-1 rounded-full border border-slate-200/90 bg-white/80 px-2.5 py-1 text-[11px] font-medium text-slate-700 transition hover:border-cyan-400/50 hover:bg-cyan-500/10 hover:text-cyan-800 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-200 dark:hover:border-cyan-300/40 dark:hover:text-cyan-100"
+                >
+                  <Sparkles className="h-2.5 w-2.5 text-cyan-500" />
+                  {prompt}
+                </button>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <div className="text-sm font-semibold text-slate-950 dark:text-white">Confidence distribution</div>
+                <div className="text-[11px] text-slate-500 dark:text-slate-400">{healthBreakdown.total} evaluated runs in {selectedRange.label.toLowerCase()} range</div>
+              </div>
+              <div className="flex items-center gap-1.5 text-[10px] font-semibold">
+                <Badge tone="emerald">{healthBreakdown.direct} direct</Badge>
+                {healthBreakdown.fallback > 0 ? <Badge tone="amber">{healthBreakdown.fallback} alt</Badge> : null}
+              </div>
+            </div>
+            <div className="space-y-2.5">
+              <BreakdownRow label="High (85%+)" count={healthBreakdown.high} pct={healthBreakdown.highPct} barClass="from-emerald-400 to-teal-500" />
+              <BreakdownRow label="Moderate (65–84%)" count={healthBreakdown.mid} pct={healthBreakdown.midPct} barClass="from-cyan-400 to-indigo-500" />
+              <BreakdownRow label="Needs review (<65%)" count={healthBreakdown.low} pct={healthBreakdown.lowPct} barClass="from-amber-400 to-rose-500" />
+            </div>
+            <div className="grid grid-cols-2 gap-2 border-t border-slate-200/80 pt-2.5 text-xs dark:border-white/10">
+              <div className="rounded-lg border border-slate-200/80 bg-slate-50/80 px-2.5 py-1.5 dark:border-white/10 dark:bg-white/[0.03]">
+                <div className="text-[10px] text-slate-500">Fastest response</div>
+                <div className="font-semibold tabular-nums text-slate-950 dark:text-white">{healthBreakdown.fastestMs}ms</div>
+              </div>
+              <div className="rounded-lg border border-slate-200/80 bg-slate-50/80 px-2.5 py-1.5 dark:border-white/10 dark:bg-white/[0.03]">
+                <div className="text-[10px] text-slate-500">Slowest response</div>
+                <div className="font-semibold tabular-nums text-slate-950 dark:text-white">{healthBreakdown.slowestMs}ms</div>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
       <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {schemaStats.map((item) => (
           <CompactMetricButton
@@ -580,39 +756,39 @@ export default function DashboardPage() {
             <div className="grid gap-3 sm:grid-cols-3">
               <button
                 type="button"
-                className="rounded-md border border-white/10 bg-white/[0.04] p-3 text-left transition hover:border-indigo-300/25 hover:bg-indigo-300/10 focus:outline-none focus:ring-2 focus:ring-indigo-300/30"
+                className="rounded-md border border-slate-200/80 bg-slate-50/80 p-3 text-left transition hover:border-indigo-400/40 hover:bg-indigo-500/10 focus:outline-none focus:ring-2 focus:ring-indigo-300/30 dark:border-white/10 dark:bg-white/[0.04]"
                 onClick={() => setActiveMetricKey("schema_tables")}
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <div className="text-xs text-slate-500">Virtual tables</div>
-                    <div className="mt-1 text-xl font-semibold text-white">{metrics?.enterprise_schema?.tables_count ?? 0}</div>
+                    <div className="mt-1 text-xl font-semibold text-slate-950 dark:text-white">{metrics?.enterprise_schema?.tables_count ?? 0}</div>
                   </div>
                   <Icon3D icon={Database} tone="indigo" size="sm" />
                 </div>
               </button>
               <button
                 type="button"
-                className="rounded-md border border-white/10 bg-white/[0.04] p-3 text-left transition hover:border-cyan-300/25 hover:bg-cyan-300/10 focus:outline-none focus:ring-2 focus:ring-cyan-300/30"
+                className="rounded-md border border-slate-200/80 bg-slate-50/80 p-3 text-left transition hover:border-cyan-400/40 hover:bg-cyan-500/10 focus:outline-none focus:ring-2 focus:ring-cyan-300/30 dark:border-white/10 dark:bg-white/[0.04]"
                 onClick={() => setRelationshipsOpen(true)}
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <div className="text-xs text-slate-500">Relationships</div>
-                    <div className="mt-1 text-xl font-semibold text-white">{relationshipCount}</div>
+                    <div className="mt-1 text-xl font-semibold text-slate-950 dark:text-white">{relationshipCount}</div>
                   </div>
                   <Icon3D icon={GitBranch} tone="cyan" size="sm" />
                 </div>
               </button>
               <button
                 type="button"
-                className="rounded-md border border-white/10 bg-white/[0.04] p-3 text-left transition hover:border-amber-300/25 hover:bg-amber-300/10 focus:outline-none focus:ring-2 focus:ring-amber-300/30"
+                className="rounded-md border border-slate-200/80 bg-slate-50/80 p-3 text-left transition hover:border-amber-400/40 hover:bg-amber-500/10 focus:outline-none focus:ring-2 focus:ring-amber-300/30 dark:border-white/10 dark:bg-white/[0.04]"
                 onClick={() => setActiveMetricKey("schema_requests")}
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <div className="text-xs text-slate-500">Pending requests</div>
-                    <div className="mt-1 text-xl font-semibold text-white">{metrics?.schema_growth?.pending_requests ?? 0}</div>
+                    <div className="mt-1 text-xl font-semibold text-slate-950 dark:text-white">{metrics?.schema_growth?.pending_requests ?? 0}</div>
                   </div>
                   <Icon3D icon={Inbox} tone="amber" size="sm" />
                 </div>
@@ -723,6 +899,35 @@ function MetricButtonCard({ metric, isLoading, onOpen }: { metric: DashboardMetr
       </div>
       <span className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] origin-left scale-x-0 bg-gradient-to-r from-cyan-400 via-sky-400 to-indigo-500 transition-transform duration-300 group-hover:scale-x-100" />
     </button>
+  );
+}
+
+function BreakdownRow({
+  label,
+  count,
+  pct,
+  barClass
+}: {
+  label: string;
+  count: number;
+  pct: number;
+  barClass: string;
+}) {
+  return (
+    <div className="space-y-1">
+      <div className="flex items-center justify-between text-xs">
+        <span className="font-medium text-slate-700 dark:text-slate-300">{label}</span>
+        <span className="tabular-nums text-slate-500 dark:text-slate-400">
+          <strong className="text-slate-950 dark:text-white">{count}</strong> ({pct}%)
+        </span>
+      </div>
+      <div className="h-2 overflow-hidden rounded-full bg-slate-200/80 dark:bg-white/10">
+        <div
+          className={cn("h-full rounded-full bg-gradient-to-r transition-[width] duration-500", barClass)}
+          style={{ width: `${Math.max(pct, count > 0 ? 4 : 0)}%` }}
+        />
+      </div>
+    </div>
   );
 }
 

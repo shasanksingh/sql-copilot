@@ -6,7 +6,6 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import {
-  Bot,
   Braces,
   Database,
   GitBranch,
@@ -19,21 +18,21 @@ import {
   ShieldCheck,
   Wrench,
   X,
-  Zap,
-  type LucideIcon
+  Zap
 } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import { useCopilotStore } from "@/features/store/use-copilot-store";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/features/auth/auth-provider";
-import { Icon3D, type Icon3DTone } from "@/components/ui/icon-3d";
+import { Icon3D, type Icon3DTone, type IconComponent } from "@/components/ui/icon-3d";
 import { BrandLogo, BrandMark } from "@/components/ui/brand-logo";
+import { CopilotIcon } from "@/components/ui/copilot-icon";
 
 type NavItem = {
   href: Route;
   label: string;
-  icon: LucideIcon;
+  icon: IconComponent;
   tone: Icon3DTone;
   group: "workspace" | "schema" | "tools" | "system";
   admin?: boolean;
@@ -41,7 +40,7 @@ type NavItem = {
 
 export const navItems: NavItem[] = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard, tone: "cyan", group: "workspace" },
-  { href: "/copilot", label: "SQL Copilot", icon: Bot, tone: "cyan", group: "workspace" },
+  { href: "/copilot", label: "SQL Copilot", icon: CopilotIcon, tone: "cyan", group: "workspace" },
   { href: "/sql-repair" as Route, label: "SQL Repair", icon: Wrench, tone: "amber", group: "workspace" },
   { href: "/schema-explorer", label: "Schema Explorer", icon: Database, tone: "indigo", group: "schema" },
   { href: "/schema-graph", label: "Schema Graph", icon: GitBranch, tone: "cyan", group: "schema" },

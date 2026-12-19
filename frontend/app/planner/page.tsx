@@ -13,7 +13,8 @@ import ReactFlow, {
   useReactFlow,
   type Node
 } from "reactflow";
-import { Bot, Braces, LayoutGrid, Maximize2 } from "lucide-react";
+import { Braces, LayoutGrid, Maximize2 } from "lucide-react";
+import { CopilotIcon } from "@/components/ui/copilot-icon";
 import { AppShell } from "@/components/app-shell/app-shell";
 import { PageHeader } from "@/components/app-shell/page-header";
 import { Badge } from "@/components/ui/badge";
@@ -227,7 +228,7 @@ function PlannerWorkspace() {
               href="/copilot"
               className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-gradient-to-r from-cyan-300 via-sky-300 to-indigo-400 px-3 text-xs font-semibold text-slate-950 transition hover:brightness-110"
             >
-              <Bot className="h-3.5 w-3.5" />
+              <CopilotIcon className="h-3.5 w-3.5" />
               {response ? "New query" : "Open SQL Copilot"}
             </Link>
           </div>

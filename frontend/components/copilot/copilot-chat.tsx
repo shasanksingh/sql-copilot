@@ -4,7 +4,6 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   Bookmark,
-  Bot,
   Braces,
   Check,
   Clock,
@@ -42,6 +41,7 @@ import { Badge } from "@/components/ui/badge";
 import type { CopilotResponse, SchemaCatalogColumn, SchemaCatalogTable } from "@/features/api/types";
 import { SQL_LANGUAGES, type SqlLanguage } from "@/lib/sql-language";
 import { cn } from "@/lib/utils";
+import { CopilotIcon } from "@/components/ui/copilot-icon";
 
 const fallbackPrompts = [
   "Show available associates by business unit",
@@ -307,7 +307,7 @@ export function CopilotChat() {
         <CardHeader className="flex shrink-0 flex-col gap-2.5 border-b border-slate-200/70 bg-gradient-to-r from-cyan-500/[0.04] via-transparent to-indigo-500/[0.04] px-3 py-2.5 dark:border-white/10 sm:flex-row sm:items-center sm:justify-between sm:px-4">
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-cyan-400 to-indigo-500 text-slate-950 shadow-sm">
-              <Bot className="h-4 w-4" />
+              <CopilotIcon className="h-4 w-4" />
             </span>
             <CardTitle>Conversation</CardTitle>
             {history.length ? <Badge tone="cyan" className="h-6">{history.length}</Badge> : null}
@@ -394,7 +394,7 @@ export function CopilotChat() {
                         className="space-y-3"
                       >
                         <Message icon={<UserRound className="h-3.5 w-3.5" />} tone="user">{item.query}</Message>
-                        <Message icon={<Bot className="h-3.5 w-3.5" />} tone="assistant" active={isActive}>
+                        <Message icon={<CopilotIcon className="h-3.5 w-3.5" />} tone="assistant" active={isActive}>
                           <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
                             <div className="flex flex-wrap gap-1.5">
                               <Badge tone={item.insights.generic_sql ? "amber" : item.insights.valid ? "emerald" : "amber"}>
@@ -503,7 +503,7 @@ export function CopilotChat() {
                 {mutation.isPending ? (
                   <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="flex gap-2.5">
                     <div className="mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-cyan-400 to-indigo-500 text-slate-950">
-                      <Bot className="h-3.5 w-3.5" />
+                      <CopilotIcon className="h-3.5 w-3.5" />
                     </div>
                     <div className="flex min-w-0 flex-1 items-center gap-3 rounded-xl border border-cyan-300/30 bg-gradient-to-r from-cyan-500/10 to-indigo-500/10 p-3 text-sm text-cyan-800 dark:text-cyan-100">
                       <Clock className="h-4 w-4 animate-spin" />

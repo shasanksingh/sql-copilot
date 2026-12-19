@@ -3,7 +3,8 @@
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import type { Route } from "next";
-import { Bot, Columns3, GitBranch, KeyRound, Network, Search } from "lucide-react";
+import { Columns3, GitBranch, KeyRound, Network, Search } from "lucide-react";
+import { CopilotIcon } from "@/components/ui/copilot-icon";
 import { AppShell } from "@/components/app-shell/app-shell";
 import { PageHeader } from "@/components/app-shell/page-header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -205,7 +206,7 @@ export default function SchemaExplorerPage() {
                     className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-lg bg-gradient-to-r from-cyan-300 via-sky-300 to-indigo-400 px-3 text-xs font-semibold text-slate-950 transition hover:brightness-110"
                     href={`/copilot?q=${encodeURIComponent(`List ${selected.name.replaceAll("_", " ")} summary`)}` as Route}
                   >
-                    <Bot className="h-3.5 w-3.5" />Ask Copilot
+                    <CopilotIcon className="h-3.5 w-3.5" />Ask Copilot
                   </Link>
                 </div>
               </>

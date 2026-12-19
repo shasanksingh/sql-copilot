@@ -15,7 +15,7 @@ import {
   XAxis,
   YAxis
 } from "recharts";
-import { Bot } from "lucide-react";
+import { CopilotIcon } from "@/components/ui/copilot-icon";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { FeedbackTrendPoint } from "@/features/api/types";
@@ -222,7 +222,7 @@ export function AnalyticsChart({ trend = [], scopeLabel }: { trend?: FeedbackTre
                 href="/copilot"
                 className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-gradient-to-r from-cyan-400 via-sky-400 to-indigo-500 px-4 text-xs font-semibold text-slate-950 shadow-sm transition hover:brightness-105"
               >
-                <Bot className="h-3.5 w-3.5" />
+                <CopilotIcon className="h-3.5 w-3.5" />
                 Open SQL Copilot
               </Link>
             </div>

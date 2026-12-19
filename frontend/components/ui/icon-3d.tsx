@@ -1,5 +1,8 @@
+import type { ComponentType, SVGProps } from "react";
 import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
+
+export type IconComponent = LucideIcon | ComponentType<SVGProps<SVGSVGElement> & { strokeWidth?: number | string }>;
 
 export type Icon3DTone = "cyan" | "emerald" | "amber" | "indigo" | "rose" | "slate";
 
@@ -56,7 +59,7 @@ export function Icon3D({
   size = "md",
   className
 }: {
-  icon: LucideIcon;
+  icon: IconComponent;
   tone?: Icon3DTone;
   size?: keyof typeof sizes;
   className?: string;

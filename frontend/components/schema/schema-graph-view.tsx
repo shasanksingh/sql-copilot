@@ -21,7 +21,6 @@ import ReactFlow, {
   type NodeProps
 } from "reactflow";
 import {
-  Bot,
   Columns3,
   Database,
   Eye,
@@ -42,6 +41,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { CopilotIcon } from "@/components/ui/copilot-icon";
 import { cn } from "@/lib/utils";
 
 type LayoutMode = "grid" | "radial";
@@ -595,7 +595,7 @@ function SchemaGraphCanvas() {
                 href={`/copilot?q=${encodeURIComponent(`List ${selectedTable.replaceAll("_", " ")}`)}` as Route}
                 className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg bg-gradient-to-r from-cyan-400 via-sky-400 to-indigo-500 px-2.5 text-xs font-semibold text-slate-950 transition hover:brightness-105"
               >
-                <Bot className="h-3.5 w-3.5" />
+                <CopilotIcon className="h-3.5 w-3.5" />
                 Ask Copilot
               </Link>
             </div>

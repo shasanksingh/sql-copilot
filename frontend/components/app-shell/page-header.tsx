@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  Bot,
   Braces,
   Database,
   GitBranch,
@@ -11,17 +10,17 @@ import {
   Settings,
   ShieldCheck,
   Wrench,
-  Zap,
-  type LucideIcon
+  Zap
 } from "lucide-react";
 import type { ReactNode } from "react";
-import { Icon3D, type Icon3DTone } from "@/components/ui/icon-3d";
+import { Icon3D, type Icon3DTone, type IconComponent } from "@/components/ui/icon-3d";
+import { CopilotIcon } from "@/components/ui/copilot-icon";
 import { cn } from "@/lib/utils";
 
-const pageIconMap: Record<string, { icon: LucideIcon; tone: Icon3DTone }> = {
+const pageIconMap: Record<string, { icon: IconComponent; tone: Icon3DTone }> = {
   Dashboard: { icon: LayoutDashboard, tone: "cyan" },
-  "SQL Copilot": { icon: Bot, tone: "cyan" },
-  "SQL Copilot Chat": { icon: Bot, tone: "cyan" },
+  "SQL Copilot": { icon: CopilotIcon, tone: "cyan" },
+  "SQL Copilot Chat": { icon: CopilotIcon, tone: "cyan" },
   "SQL Repair": { icon: Wrench, tone: "amber" },
   "Schema Explorer": { icon: Database, tone: "indigo" },
   "Schema Graph": { icon: GitBranch, tone: "cyan" },
@@ -46,7 +45,7 @@ export function PageHeader({
   title: string;
   description: string;
   compact?: boolean;
-  icon?: LucideIcon;
+  icon?: IconComponent;
   tone?: Icon3DTone;
   actions?: ReactNode;
   meta?: ReactNode;
