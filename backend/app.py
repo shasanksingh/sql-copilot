@@ -3843,13 +3843,14 @@ def _spider_generic_sql_response(
     result,
     *,
     max_retries: int,
+    allow_remote_llm: bool = True,
 ) -> dict[str, object] | None:
     if not _should_use_spider_generic_rag(user_query, result):
         return None
     schema_anchor = _schema_gap_anchor(result)
     answer = get_spider_text_sql_rag().answer(
         user_query,
-        provider=LLM_PROVIDER_CLIENT,
+        provider=LLM_PROVIDER_CLIENT if allow_remote_llm else None,
         schema_anchor=schema_anchor,
     )
     if not answer:
@@ -4091,8 +4092,18 @@ def generate_sql(
     copilot = get_enterprise_copilot(admin=True) if admin_scope else get_enterprise_copilot()
     result = copilot.run(normalised or user_query, user_id=user_id)
     generic_result = None
-    if not (admin_scope and private_schema_catalog.enabled and not PRIVATE_SCHEMA_ALLOW_REMOTE_LLM):
-        generic_result = _spider_generic_sql_response(user_query, result, max_retries=max_retries)
+    private_blocked = bool(admin_scope and private_schema_catalog.enabled and not PRIVATE_SCHEMA_ALLOW_REMOTE_LLM)
+    uses_private_anchor = bool(
+        private_blocked
+        and set(result.selected_tables or []) & set(private_schema_catalog.tables)
+    )
+    if not uses_private_anchor:
+        generic_result = _spider_generic_sql_response(
+            user_query,
+            result,
+            max_retries=max_retries,
+            allow_remote_llm=not private_blocked,
+        )
     if generic_result is not None:
         gate = generic_result.get("insights", {}).get("coverage_report", {}).get("enterprise_schema_gate", {})
         if gate.get("schema_anchor"):

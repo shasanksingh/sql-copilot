@@ -1,5 +1,6 @@
-import { CheckCircle2, LockKeyhole, Sparkles } from "lucide-react";
+import { CheckCircle2, LockKeyhole } from "lucide-react";
 import type React from "react";
+import { BrandLogo } from "@/components/ui/brand-logo";
 
 export function AuthShell({
   title,
@@ -15,15 +16,7 @@ export function AuthShell({
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_15%_20%,rgba(34,211,238,.15),transparent_27%),radial-gradient(circle_at_72%_0%,rgba(129,140,248,.17),transparent_28%),linear-gradient(rgba(148,163,184,.035)_1px,transparent_1px),linear-gradient(90deg,rgba(148,163,184,.035)_1px,transparent_1px)] bg-[size:auto,auto,44px_44px,44px_44px]" />
       <section className="relative hidden border-r border-white/10 px-10 py-9 lg:flex lg:flex-col xl:px-14 xl:py-12">
         <header className="flex items-center">
-          <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-cyan-300 via-sky-300 to-indigo-400 text-slate-950 shadow-[0_12px_30px_rgba(34,211,238,.23)]">
-              <Sparkles className="h-5 w-5" />
-            </div>
-            <div>
-              <div className="font-semibold tracking-tight text-white">SQL Copilot</div>
-              <div className="text-xs text-slate-400">Decision-ready analytics</div>
-            </div>
-          </div>
+          <BrandLogo inverted subtitle="Decision-ready analytics" size="lg" />
         </header>
 
         <div className="my-auto max-w-2xl py-12">
@@ -44,9 +37,8 @@ export function AuthShell({
 
       <section className="relative flex min-h-dvh items-center justify-center px-5 py-8 sm:px-8 lg:px-10">
         <div className="w-full max-w-md">
-          <div className="mb-7 flex items-center gap-3 lg:hidden">
-            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-cyan-300 via-sky-300 to-indigo-400 text-slate-950"><Sparkles className="h-5 w-5" /></div>
-            <div><div className="font-semibold text-white">SQL Copilot</div><div className="text-xs text-slate-400">Decision-ready analytics</div></div>
+          <div className="mb-7 lg:hidden">
+            <BrandLogo inverted subtitle="Decision-ready analytics" size="md" />
           </div>
           <div className="auth-form-surface rounded-3xl p-6 sm:p-8">
             <div className="mb-8 flex items-start gap-3">

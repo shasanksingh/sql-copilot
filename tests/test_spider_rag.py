@@ -86,7 +86,7 @@ def test_generate_sql_uses_spider_only_without_enterprise_schema_anchor(tmp_path
         plan={"main_table": "clients", "selected_columns": [["clients", "client_name"]]},
         clarification_options=[],
     )
-    fake_copilot = SimpleNamespace(run=lambda _query: fake_result)
+    fake_copilot = SimpleNamespace(run=lambda _query, user_id=None: fake_result)
 
     monkeypatch.setattr(app_module, "get_enterprise_copilot", lambda: fake_copilot)
     monkeypatch.setattr(app_module, "SPIDER_TEXT_SQL_FILE", csv_path)
@@ -139,7 +139,7 @@ def test_generate_sql_returns_schema_aware_draft_for_unmapped_attribute(tmp_path
         coverage_confidence=0,
         cache_hit=False,
     )
-    fake_copilot = SimpleNamespace(run=lambda _query: fake_result)
+    fake_copilot = SimpleNamespace(run=lambda _query, user_id=None: fake_result)
 
     monkeypatch.setattr(app_module, "get_enterprise_copilot", lambda: fake_copilot)
     monkeypatch.setattr(app_module, "SPIDER_TEXT_SQL_FILE", csv_path)
@@ -178,3 +178,22 @@ def test_schema_gap_anchor_keeps_known_entity_for_contextual_employer() -> None:
     assert anchor["known_table"] == "employees"
     assert anchor["unmapped_attributes"] == ["employer_company"]
     assert anchor["known_columns"] == ["employee_id", "full_name"]
+
+
+def test_spider_rag_prefers_matching_entity_over_generic_details(tmp_path: Path) -> None:
+    csv_path = tmp_path / "spider_entities.csv"
+    csv_path.write_text(
+        "text_query,sql_command\n"
+        "\"List all the investor details\",\"SELECT Investor_details FROM INVESTORS\"\n"
+        "\"List all the student details in reversed order.\",\"SELECT other_student_details FROM Students ORDER BY other_student_details DESC\"\n",
+        encoding="utf-8",
+    )
+    rag = SpiderTextSqlRag(csv_path)
+
+    answer = rag.answer("show all student details", provider=None)
+
+    assert answer is not None
+    assert answer["sql"] == "SELECT * FROM Students;"
+    assert answer["llm_trace"]["active"] is False
+    assert "Students" in answer["examples"][0]["sql_command"]
+

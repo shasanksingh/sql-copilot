@@ -301,7 +301,7 @@ export function CopilotChat() {
   };
 
   return (
-    <div className={activeResponse ? "grid min-w-0 gap-3 xl:h-[calc(100dvh-10.75rem)] xl:grid-cols-[minmax(0,1fr)_395px] 2xl:grid-cols-[minmax(0,1fr)_420px]" : "grid min-w-0 gap-3 xl:h-[calc(100dvh-10.75rem)]"}>
+    <div className={activeResponse ? "grid min-w-0 gap-3 xl:h-[calc(100dvh-9.25rem)] xl:grid-cols-[minmax(0,1fr)_395px] 2xl:grid-cols-[minmax(0,1fr)_420px]" : "grid min-w-0 gap-3 xl:h-[calc(100dvh-9.25rem)]"}>
       <Card className="relative flex min-h-0 min-w-0 flex-col overflow-visible xl:h-full xl:overflow-hidden">
         <div className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-cyan-400 via-sky-400 to-indigo-500 opacity-90" />
         <CardHeader className="flex shrink-0 flex-col gap-2.5 px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:px-4">
@@ -464,15 +464,6 @@ export function CopilotChat() {
                                 <Wrench className="h-3.5 w-3.5" />
                                 Repair
                               </Button>
-                              <span className="mx-1 hidden h-4 w-px bg-slate-200 dark:bg-white/10 sm:inline-block" />
-                              <button
-                                type="button"
-                                onClick={() => submit(`${item.query} limit 10`)}
-                                disabled={mutation.isPending}
-                                className="rounded-md px-2 py-1 text-[11px] font-medium text-slate-500 transition hover:bg-slate-100 hover:text-cyan-700 dark:text-slate-400 dark:hover:bg-white/10 dark:hover:text-cyan-200"
-                              >
-                                + Top 10
-                              </button>
                             </div>
                           ) : null}
 

@@ -35,8 +35,73 @@ class SpiderExample:
     tokens: tuple[str, ...]
 
 
+_GENERIC_RETRIEVAL_WORDS = {
+    "show", "list", "get", "find", "display", "fetch", "give", "me",
+    "the", "a", "an", "all", "every", "each", "details", "detail",
+    "records", "record", "data", "info", "information", "rows", "row",
+    "entries", "entry", "table", "tables", "from", "of", "for", "with",
+    "in", "on", "to", "by", "and", "or", "what", "are", "is", "which",
+    "who", "how", "many", "count", "total", "sum", "average", "avg",
+    "min", "max", "minimum", "maximum", "number", "please", "can", "you",
+    "sql", "query", "select", "order", "sort",
+}
+_SQL_TABLE_RE = re.compile(r"\b(?:from|join)\s+([a-z_][a-z0-9_]*)", re.IGNORECASE)
+_SIMPLE_FULL_TABLE_RE = re.compile(
+    r"^\s*(?:please\s+)?(?:show|list|display|get|fetch|give\s+me)\s+(?:me\s+)?"
+    r"(?:all\s+(?:the\s+)?)?([a-z][a-z0-9_\s]*?)"
+    r"(?:\s+(?:details?|records?|entries|data|info|information|rows?))?\s*[.?!]*\s*$",
+    re.IGNORECASE,
+)
+
+
 def _tokens(text: str) -> list[str]:
     return re.findall(r"[a-z][a-z0-9_]*", str(text or "").lower().replace("-", " "))
+
+
+def _stem_word(word: str) -> str:
+    cleaned = str(word or "").strip().lower()
+    if cleaned in {"this", "status"}:
+        return cleaned
+    if cleaned.endswith("ies") and len(cleaned) > 4:
+        return cleaned[:-3] + "y"
+    if cleaned.endswith(("ss", "us")):
+        return cleaned
+    if cleaned.endswith("s") and len(cleaned) > 3:
+        return cleaned[:-1]
+    return cleaned
+
+
+def _entity_tokens(text: str) -> set[str]:
+    return {
+        _stem_word(tok)
+        for tok in _tokens(text.replace("_", " "))
+        if tok not in _GENERIC_RETRIEVAL_WORDS and len(tok) > 2
+    }
+
+
+def _sql_tables(sql: str) -> list[str]:
+    return _SQL_TABLE_RE.findall(str(sql or ""))
+
+
+def _simple_entity_select_sql(query: str, examples: list[dict[str, object]]) -> tuple[str, str] | None:
+    match = _SIMPLE_FULL_TABLE_RE.match(str(query or "").strip())
+    if not match:
+        return None
+    phrase = match.group(1).strip()
+    entity_words = _entity_tokens(phrase)
+    if not entity_words:
+        return None
+    candidates: list[tuple[int, str]] = []
+    for ex in examples:
+        for table in _sql_tables(str(ex.get("sql_command") or "")):
+            table_parts = {_stem_word(part) for part in _tokens(table.replace("_", " ")) if len(part) > 2}
+            table_stem = _stem_word(table)
+            if table_stem in entity_words or (entity_words and entity_words == table_parts):
+                candidates.append((len(table), table))
+    if not candidates:
+        return None
+    _, best_table = min(candidates, key=lambda item: item[0])
+    return f"SELECT * FROM {best_table};", best_table
 
 
 def _is_read_only_sql(sql: str) -> bool:
@@ -168,17 +233,38 @@ class SpiderTextSqlRag:
         query_tokens = _tokens(query)
         if not query_tokens:
             return []
+        entity_set = _entity_tokens(query)
         if self._bm25 is not None:
-            scores = self._bm25.get_scores(query_tokens)
-            ranked = sorted(enumerate(scores), key=lambda item: float(item[1]), reverse=True)[:k]
+            bm25_scores = self._bm25.get_scores(query_tokens)
+            scored: list[tuple[int, float]] = []
+            for index, example in enumerate(self.examples):
+                base = float(bm25_scores[index])
+                boost = 0.0
+                if entity_set:
+                    ex_stems = {_stem_word(tok) for tok in example.tokens if len(tok) > 2}
+                    text_hits = len(entity_set & ex_stems)
+                    table_stems = {
+                        _stem_word(part)
+                        for tbl in _sql_tables(example.sql_command)
+                        for part in [tbl, *_tokens(tbl.replace("_", " "))]
+                        if len(part) > 2
+                    }
+                    table_hits = len(entity_set & table_stems)
+                    if text_hits or table_hits:
+                        boost = (text_hits / len(entity_set)) * 8.0 + (table_hits / len(entity_set)) * 6.0
+                        if table_hits == len(entity_set) and len(_sql_tables(example.sql_command)) == 1:
+                            boost += 2.5
+                total = base + boost
+                if total > 0:
+                    scored.append((index, total))
+            scored.sort(key=lambda item: item[1], reverse=True)
             results = [
                 {
                     "text_query": self.examples[index].text_query,
                     "sql_command": self.examples[index].sql_command,
                     "score": round(float(score), 3),
                 }
-                for index, score in ranked
-                if float(score) > 0
+                for index, score in scored[:k]
             ]
             if results:
                 return results
@@ -225,7 +311,16 @@ class SpiderTextSqlRag:
         }
         sql = str(examples[0]["sql_command"]) if examples else ""
         explanation = "Used the closest Spider text-to-SQL example as a generic SQL pattern."
-        confidence = 62.0
+        confidence = 61.0
+        if not schema_anchor and examples:
+            simple_match = _simple_entity_select_sql(query, examples)
+            if simple_match is not None:
+                sql, matched_table = simple_match
+                explanation = (
+                    f"Built a read-only SELECT * draft for '{matched_table}' using matching "
+                    "Spider dataset examples as reference."
+                )
+                confidence = 68.0
 
         if provider is not None and getattr(provider, "available", False):
             if schema_anchor:

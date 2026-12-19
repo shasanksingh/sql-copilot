@@ -27,6 +27,7 @@ import { useCopilotStore } from "@/features/store/use-copilot-store";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/features/auth/auth-provider";
 import { Icon3D, type Icon3DTone } from "@/components/ui/icon-3d";
+import { BrandLogo, BrandMark } from "@/components/ui/brand-logo";
 
 type NavItem = {
   href: Route;
@@ -88,7 +89,7 @@ export function Sidebar({ mobile = false }: { mobile?: boolean }) {
     >
       <div
         className={cn(
-          "flex h-16 shrink-0 items-center border-b border-slate-200/80 dark:border-white/10",
+          "flex h-14 shrink-0 items-center border-b border-slate-200/80 dark:border-white/10",
           compact ? "justify-center px-2" : "gap-3 px-4"
         )}
       >
@@ -101,20 +102,14 @@ export function Sidebar({ mobile = false }: { mobile?: boolean }) {
             }}
             aria-label="Expand sidebar"
             title="Expand sidebar"
-            className="group flex h-10 w-10 items-center justify-center rounded-xl transition hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+            className="group flex h-9 w-9 items-center justify-center rounded-xl transition hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
           >
-            <Icon3D icon={Bot} tone="cyan" size="md" />
+            <BrandMark size="md" />
           </button>
         ) : (
           <>
-            <Icon3D icon={Bot} tone="cyan" size="md" />
             <div className="min-w-0 flex-1">
-              <div className="truncate text-sm font-bold tracking-tight text-slate-950 dark:text-white">
-                SQL Copilot
-              </div>
-              <div className="truncate text-[11px] text-slate-500 dark:text-slate-400">
-                Enterprise analytics workspace
-              </div>
+              <BrandLogo subtitle="Enterprise workspace" size="md" />
             </div>
             {mobile ? (
               <Button

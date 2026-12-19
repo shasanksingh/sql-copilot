@@ -60,7 +60,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         )}
       >
         <Topbar />
-        <main className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-y-auto p-3 touch-pan-y sm:p-4 md:p-6 lg:overscroll-contain">{children}</main>
+        <main className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-y-auto p-3 touch-pan-y sm:p-4 lg:overscroll-contain">{children}</main>
       </div>
       <CommandPalette />
     </div>

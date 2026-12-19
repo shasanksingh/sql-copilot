@@ -13,8 +13,26 @@ export type WorkflowStage = {
 };
 
 /** Interactive step-by-step review flow: click any step to inspect its details. */
-export function WorkflowSequence({ stages }: { stages: WorkflowStage[] }) {
-  const [expanded, setExpanded] = useState<string>(stages[0]?.stage ?? "01");
+export function WorkflowSequence({
+  stages,
+  selectedStage,
+  onSelectStage
+}: {
+  stages: WorkflowStage[];
+  selectedStage?: string;
+  onSelectStage?: (stage: string) => void;
+}) {
+  const [internalExpanded, setInternalExpanded] = useState<string>(stages[0]?.stage ?? "01");
+  const isControlled = selectedStage !== undefined && onSelectStage !== undefined;
+  const expanded = isControlled ? selectedStage : internalExpanded;
+
+  const toggle = (stage: string) => {
+    if (isControlled) {
+      onSelectStage(stage);
+    } else {
+      setInternalExpanded((curr) => (curr === stage ? "" : stage));
+    }
+  };
 
   return (
     <ol className="overflow-hidden rounded-xl border border-slate-200/80 bg-slate-50/70 px-2 py-1 dark:border-white/10 dark:bg-white/[0.03]">
@@ -27,7 +45,7 @@ export function WorkflowSequence({ stages }: { stages: WorkflowStage[] }) {
             ) : null}
             <button
               type="button"
-              onClick={() => setExpanded((curr) => (curr === item.stage ? "" : item.stage))}
+              onClick={() => toggle(item.stage)}
               aria-expanded={isOpen}
               className={cn(
                 "grid w-full grid-cols-[1.75rem_minmax(0,1fr)_1rem] items-start gap-2.5 rounded-lg px-1.5 py-2.5 text-left transition",

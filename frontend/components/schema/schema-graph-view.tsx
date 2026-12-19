@@ -372,7 +372,7 @@ function SchemaGraphCanvas() {
   );
 
   return (
-    <Card className="flex h-[calc(100dvh-12.5rem)] min-h-[560px] flex-col overflow-hidden">
+    <Card className="flex h-[calc(100dvh-9.25rem)] min-h-[560px] flex-col overflow-hidden">
       <CardHeader className="flex shrink-0 flex-col gap-3">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-wrap items-center gap-2.5">

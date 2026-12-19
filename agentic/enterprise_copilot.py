@@ -47,7 +47,7 @@ except ImportError:  # pragma: no cover
 TokenSet = set[str]
 # Bump when planner semantics change so a formerly reviewed response cannot
 # outlive a schema/query-behaviour correction (for example SELECT * listings).
-QUERY_CACHE_VERSION = "enterprise-v17"
+QUERY_CACHE_VERSION = "enterprise-v19"
 
 
 def _tokens(text: str) -> list[str]:
@@ -898,9 +898,13 @@ class QueryPlannerAgent:
                 if order_col:
                     order_by = (f"{main_table}.{order_col}", intent.order_direction or "DESC")
 
-        confidence = min(96, max(55, table_scores[main_table] + 35))
+        confidence = min(98, max(55, table_scores[main_table] + 35))
         if any(item["table"] == main_table for item in entities.filters):
-            confidence = min(96, confidence + 8)
+            confidence = min(98, confidence + 6)
+        if select_all:
+            confidence = min(98, confidence + 1)
+        elif joins:
+            confidence = max(55, confidence - min(6, len(joins) * 2))
         return QueryPlan(
             main_table,
             selected_columns,
@@ -4010,7 +4014,23 @@ class EnterpriseSQLCopilot:
             if enabled
         ]
         coverage_confidence = round(sum(applicable_scores) / len(applicable_scores), 2)
-        confidence = min(96, int(round(confidence_breakdown.get("overall", 0.0))))
+        base_score = float(confidence_breakdown.get("overall", 0.0))
+        if valid:
+            # Differentiate confidence based on real query complexity without
+            # pushing an otherwise-valid query below the confidence threshold.
+            join_penalty = len(plan.joins) * 2.0
+            filter_penalty = min(4.0, len(plan.filters) * 1.5)
+            agg_penalty = 2.0 if plan.aggregations else 0.0
+            group_penalty = 1.5 if plan.group_by else 0.0
+            order_penalty = 1.0 if plan.order_by else 0.0
+            col_penalty = 0.0 if plan.select_all else 1.0
+            complexity_adjustment = -(
+                join_penalty + filter_penalty + agg_penalty + group_penalty + order_penalty + col_penalty
+            )
+            floor = self.confidence_low_threshold if base_score >= self.confidence_low_threshold else 0
+            confidence = max(int(floor), min(98, int(round(base_score + complexity_adjustment))))
+        else:
+            confidence = int(round(base_score))
         confidence_breakdown.update({
             "overall": float(confidence),
             "planner_confidence": planner_confidence,
@@ -4405,7 +4425,7 @@ class EnterpriseSQLCopilot:
         # Keep headroom rather than presenting every fully-covered plan as a
         # literal 100% certainty.
         if not llm_trace.get("active"):
-            confidence = min(96, confidence)
+            confidence = min(97, confidence)
             confidence_breakdown["overall"] = confidence
         confidence_band = self._confidence_band(confidence)
         clarification_required = bool(missing_params) or not valid or confidence_band == "LOW"
@@ -4836,10 +4856,31 @@ class EnterpriseSQLCopilot:
         )
         self._trace_mark(execution_trace, "confidence_calls", "confidence", stage_started, {"confidence": confidence_breakdown.get("overall", 0.0)})
         confidence = int(round(confidence_breakdown.get("overall", 0.0)))
-        # Schema validation confirms the query shape, not the business result
-        # set. Keep a small, honest margin for deterministic responses.
-        if not llm_trace.get("active"):
-            confidence = min(96, confidence)
+        if valid and plan is not None and not llm_trace.get("active"):
+            # Reflect actual structural complexity without pushing a valid query
+            # below the confidence threshold.
+            join_penalty = len(plan.joins) * 2.0
+            filter_penalty = min(4.0, len(plan.filters) * 1.5)
+            agg_penalty = 2.0 if plan.aggregations else 0.0
+            group_penalty = 1.5 if plan.group_by else 0.0
+            order_penalty = 1.0 if plan.order_by else 0.0
+            col_penalty = 0.0 if plan.select_all else 1.0
+            floor = self.confidence_low_threshold if confidence >= self.confidence_low_threshold else 0
+            confidence = max(
+                int(floor),
+                min(
+                    98,
+                    int(
+                        round(
+                            confidence
+                            - (join_penalty + filter_penalty + agg_penalty + group_penalty + order_penalty + col_penalty)
+                        )
+                    ),
+                ),
+            )
+            confidence_breakdown["overall"] = confidence
+        elif not llm_trace.get("active"):
+            confidence = min(98, confidence)
             confidence_breakdown["overall"] = confidence
         confidence_band = self._confidence_band(confidence)
         clarification_required = confidence_band == "LOW" or bool(ambiguities) or bool(unresolved)

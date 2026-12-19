@@ -57,37 +57,37 @@ export function PageHeader({
   return (
     <section
       className={cn(
-        "relative mb-5 overflow-hidden rounded-2xl border border-slate-200/80 bg-white/85 shadow-[0_12px_36px_rgba(15,23,42,0.06)] backdrop-blur-xl dark:border-white/10 dark:bg-slate-950/60 dark:shadow-[0_16px_48px_rgba(2,6,23,0.35)]",
-        compact && "mb-3"
+        "relative mb-3 overflow-hidden rounded-xl border border-slate-200/80 bg-white/85 shadow-[0_6px_20px_rgba(15,23,42,0.04)] backdrop-blur-xl dark:border-white/10 dark:bg-slate-950/60 dark:shadow-[0_8px_24px_rgba(2,6,23,0.28)]",
+        compact && "mb-2.5"
       )}
     >
       <div className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-cyan-400 via-sky-400 to-indigo-500 opacity-85" />
-      <div className="pointer-events-none absolute -left-16 -top-16 h-40 w-56 rounded-full bg-cyan-400/10 blur-3xl dark:bg-cyan-400/15" />
-      <div className="pointer-events-none absolute -right-12 -top-16 h-40 w-56 rounded-full bg-indigo-400/10 blur-3xl dark:bg-indigo-400/15" />
       <div
         className={cn(
-          "relative flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between",
-          compact ? "p-3.5" : "p-4 md:p-5"
+          "relative flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between",
+          compact ? "px-3 py-2" : "px-4 py-2.5"
         )}
       >
-        <div className="flex min-w-0 gap-3.5">
-          <Icon3D icon={HeaderIcon} tone={tone ?? iconConfig.tone} size={compact ? "md" : "lg"} />
-          <div className="min-w-0">
-            <h1
-              className={cn(
-                "font-semibold tracking-tight text-slate-950 dark:text-white",
-                compact ? "text-xl md:text-2xl" : "text-2xl md:text-3xl"
-              )}
-            >
-              {title}
-            </h1>
-            <p className={cn("max-w-3xl text-slate-600 dark:text-slate-400", compact ? "mt-0.5 text-xs leading-5" : "mt-1.5 text-sm leading-6")}>
-              {description}
-            </p>
-            {meta ? <div className="mt-3 flex flex-wrap gap-2">{meta}</div> : null}
+        <div className="flex min-w-0 items-center gap-2.5">
+          <Icon3D icon={HeaderIcon} tone={tone ?? iconConfig.tone} size={compact ? "xs" : "sm"} />
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+              <h1
+                className={cn(
+                  "truncate font-semibold tracking-tight text-slate-950 dark:text-white",
+                  compact ? "text-base md:text-lg" : "text-lg md:text-xl"
+                )}
+              >
+                {title}
+              </h1>
+              <p className={cn("hidden truncate text-slate-500 dark:text-slate-400 md:block", compact ? "text-xs" : "text-xs")}>
+                {description}
+              </p>
+            </div>
+            {meta ? <div className="mt-1.5 flex flex-wrap gap-1.5">{meta}</div> : null}
           </div>
         </div>
-        {actions ? <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div> : null}
+        {actions ? <div className="flex shrink-0 flex-wrap items-center gap-1.5">{actions}</div> : null}
       </div>
     </section>
   );
