@@ -152,6 +152,43 @@ def test_auth_api_sets_http_only_cookie_and_enforces_csrf(
     assert client.post("/sql", json={"query": "Show projects"}).status_code == 401
 
 
+def test_sql_conversation_uses_authenticated_owner_not_payload(tmp_path: Path, monkeypatch) -> None:
+    app_module = importlib.import_module("backend.app")
+    store = AuthStore(tmp_path / "conversation-owners.db")
+    first = store.create_user("First Account", "first@example.invalid", "StrongPass1")
+    second = store.create_user("Second Account", "second@example.invalid", "StrongPass1")
+    monkeypatch.setattr(app_module, "auth_store", store)
+    monkeypatch.setattr(app_module, "rate_limiter", SlidingWindowRateLimiter())
+    monkeypatch.setattr(app_module, "_chat_sessions", {})
+    app_module.app.config.update(TESTING=True)
+    clients = [app_module.app.test_client(), app_module.app.test_client()]
+
+    def generate(query, conversation, *, user_id, **_):
+        before = conversation.get_context()
+        conversation.add(query, "-- isolated test response")
+        return {"sql": "-- isolated test response", "insights": {"owner": user_id, "previous": before}}
+
+    monkeypatch.setattr(app_module, "generate_sql", generate)
+    for client, user in zip(clients, [first, second]):
+        assert client.post("/auth/login", json={"email": user["email"], "password": "StrongPass1"}).status_code == 200
+
+    def ask(client, question, spoofed_id):
+        csrf = client.get_cookie(app_module.CSRF_COOKIE).value
+        response = client.post("/sql", json={"query": question, "user_id": spoofed_id}, headers={"X-CSRF-Token": csrf})
+        assert response.status_code == 200
+        return response.get_json()["insights"]
+
+    assert ask(clients[0], "first account confidential prompt", second["id"])["owner"] == first["id"]
+    other = ask(clients[1], "second account prompt", first["id"])
+    assert other["owner"] == second["id"]
+    assert other["previous"] == ""
+    own = ask(clients[0], "first follow-up", second["id"])
+    assert "first account confidential prompt" in own["previous"]
+    assert "second account prompt" not in own["previous"]
+    ask(clients[1], "reset", first["id"])
+    assert "first account confidential prompt" in ask(clients[0], "another first follow-up", second["id"])["previous"]
+
+
 def test_runtime_provider_configure_reloads_without_exposing_secret(
     tmp_path: Path,
     monkeypatch,

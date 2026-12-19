@@ -37,7 +37,7 @@ Nearest-example drafts start at **61**. A simple locally matched entity listing 
 
 ## Verification and benchmarks
 
-Run `python -m pytest -q` in an isolated runtime for regression checks. Release smoke checks exercise authentication, CSRF, roles, metrics ownership, deterministic SQL, grouping, confidence differences, and real Spider corpus entity matching without a network or provider key. Public checks verify health, access rejection, login redirects, and build identity. See [release notes](release_notes.md).
+Run `python -m pytest -q` in an isolated runtime for regression checks. Release smoke checks exercise authentication, CSRF, roles, metrics ownership, deterministic SQL, grouping, confidence differences, and real Spider corpus entity matching without a network or provider key. Public checks verify health, access rejection, login redirects, and build identity. See release notes (local-only material).
 
 `python tools/enterprise_query_benchmark.py` runs the enterprise benchmark. Add `--with-provider` only when intentionally evaluating a configured remote provider. Historical reports in `reports/` retain the model, date and conditions of that run; they are not current-release accuracy claims. No remote-provider accuracy benchmark is implied by deployment readiness.
 

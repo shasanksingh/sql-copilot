@@ -490,7 +490,7 @@ GET    /admin/audit-logs
 
 ## Current documentation
 
-See the [documentation index](docs/README.md), [interview preparation](INTERVIEW_QUESTIONNAIRE_MULTIAGENT_SQL_COPILOT.md), [Cloudflare and Oracle runbook](docs/cloudflare_oracle_deployment_guide.md), and [release notes](docs/release_notes.md). The current NVIDIA source default is `nvidia/nemotron-3.5-lightning-30b-a3b`; older GPT-OSS filenames identify historical evaluations. The dashboard launcher pre-fills a question and does not execute SQL.
+See the [documentation index](docs/README.md). Personal interview, deployment and LinkedIn materials live in the Git-ignored `local-only/` directory. The current NVIDIA source default is `nvidia/nemotron-3.5-lightning-30b-a3b`; older GPT-OSS filenames identify historical evaluations. The dashboard launcher pre-fills a question and does not execute SQL.
 
 ## Deployment Boundaries
 

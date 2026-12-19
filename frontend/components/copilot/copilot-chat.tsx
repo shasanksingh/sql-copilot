@@ -233,9 +233,10 @@ export function CopilotChat() {
   }, [activeResponse, history, schemaQuery.data]);
 
   const mutation = useMutation({
-    mutationFn: ({ value, targetLanguage }: { value: string; targetLanguage: SqlLanguage }) => generateSql(value, targetLanguage),
-    onSuccess: (response) => {
-      addResponse(response);
+    mutationFn: ({ value, targetLanguage }: { value: string; targetLanguage: SqlLanguage; workspaceEpoch: number }) => generateSql(value, targetLanguage),
+    onSuccess: (response, variables) => {
+      if (variables.workspaceEpoch !== useCopilotStore.getState().workspaceEpoch) return;
+      addResponse(response, variables.workspaceEpoch);
       setPendingQuery("");
       setShowPinnedOnly(false);
       pushToast({
@@ -245,7 +246,8 @@ export function CopilotChat() {
         duration: 3_000
       });
     },
-    onError: (error) => {
+    onError: (error, variables) => {
+      if (variables.workspaceEpoch !== useCopilotStore.getState().workspaceEpoch) return;
       setPendingQuery("");
       pushToast({ title: "Backend request failed", description: error instanceof Error ? error.message : "Unable to generate SQL.", variant: "error" });
     }
@@ -256,7 +258,7 @@ export function CopilotChat() {
     if (!text || mutation.isPending) return;
     setQuery("");
     setPendingQuery(text);
-    mutation.mutate({ value: text, targetLanguage: language });
+    mutation.mutate({ value: text, targetLanguage: language, workspaceEpoch: useCopilotStore.getState().workspaceEpoch });
   }, [language, mutation, query]);
 
   useEffect(() => {

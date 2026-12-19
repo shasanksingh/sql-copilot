@@ -187,4 +187,4 @@ The built-in rate limiter is process-local, and SQLite targets local or single-n
 
 `GET /metrics` requires authentication. Ordinary users receive only their own public activity. Administrators may request `scope=all`, `public`, `private`, or `mine`; `mine` applies the administrator user ID. Query search/status filtering in the dashboard is client-side over returned trend rows.
 
-Unknown-table generic fallback may run locally for an administrator even when a low-confidence accidental private-table match was selected. A genuine private-schema anchor remains protected, and `PRIVATE_SCHEMA_ALLOW_REMOTE_LLM=0` omits the provider from generic retrieval. See [confidence and evaluation](confidence_and_evaluation.md) and [release notes](release_notes.md).
+Unknown-table generic fallback may run locally for an administrator even when a low-confidence accidental private-table match was selected. A genuine private-schema anchor remains protected, and `PRIVATE_SCHEMA_ALLOW_REMOTE_LLM=0` omits the provider from generic retrieval. See [confidence and evaluation](confidence_and_evaluation.md) and release notes (local-only material).

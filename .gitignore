@@ -74,3 +74,20 @@ rl/models/checkpoints/*.zip
 
 # Cloudflare local state
 .wrangler/
+
+# Personal interview, deployment and publishing materials stay on this machine.
+/local-only/
+/INTERVIEW_QUESTIONNAIRE_MULTIAGENT_SQL_COPILOT.md
+/linkedin-post.md
+/artifacts/
+/output/
+/assets/linkedin/
+/docs/cloudflare_oracle_deployment_guide.md
+/docs/cloudflare_frontend_flask_backend.md
+/docs/release_notes.md
+/deployment/oracle/README.md
+/deployment/cloudflare-pages-proxy/README.md
+/tools/build-linkedin-carousel-pdf.py
+/tools/build-deployment-guide-pdf.py
+/tools/capture-linkedin-carousel.mjs
+/tools/capture-linkedin-landscape.mjs

@@ -27,6 +27,9 @@ import type {
   AuthUser
 } from "./types";
 import type { SqlLanguage } from "@/lib/sql-language";
+import { useCopilotStore } from "@/features/store/use-copilot-store";
+
+export const AUTH_REQUIRED_EVENT = "sql-copilot:auth-required";
 
 const CONFIGURED_API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, "");
 
@@ -84,6 +87,8 @@ function csrfToken() {
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const protectedRequest = !["/auth/login", "/auth/signup", "/auth/forgot-password", "/auth/reset-password", "/auth/me"].includes(path);
+  const requestEpoch = useCopilotStore.getState().workspaceEpoch;
   const method = (init?.method ?? "GET").toUpperCase();
   const isFormData = typeof FormData !== "undefined" && init?.body instanceof FormData;
   const headers = new Headers(init?.headers);
@@ -108,6 +113,12 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     );
   }
 
+  if (protectedRequest && requestEpoch !== useCopilotStore.getState().workspaceEpoch) {
+    throw new ApiError("The signed-in session changed. Please retry.", 409, "SESSION_CHANGED");
+  }
+  if (protectedRequest && response.status === 401 && typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent(AUTH_REQUIRED_EVENT, { detail: requestEpoch }));
+  }
   if (!response.ok) {
     const body = await response.text().catch(() => "");
     try {
@@ -123,7 +134,11 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     }
   }
 
-  return response.json() as Promise<T>;
+  const body = await response.json() as T;
+  if (protectedRequest && requestEpoch !== useCopilotStore.getState().workspaceEpoch) {
+    throw new ApiError("The signed-in session changed. Please retry.", 409, "SESSION_CHANGED");
+  }
+  return body;
 }
 
 export function generateSql(query: string, language: SqlLanguage = "sql") {

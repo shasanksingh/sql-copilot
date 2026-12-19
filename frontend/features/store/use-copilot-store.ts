@@ -39,6 +39,8 @@ export const defaultWorkspacePreferences: WorkspacePreferences = {
 };
 
 type CopilotState = {
+  workspaceIdentity?: string;
+  workspaceEpoch: number;
   sidebarCollapsed: boolean;
   mobileSidebarOpen: boolean;
   commandPaletteOpen: boolean;
@@ -52,7 +54,8 @@ type CopilotState = {
   setMobileSidebarOpen: (value: boolean) => void;
   setCommandPaletteOpen: (value: boolean) => void;
   setTheme: (theme: ThemeMode) => void;
-  addResponse: (response: CopilotResponse) => void;
+  activateWorkspace: (identity?: string) => void;
+  addResponse: (response: CopilotResponse, expectedEpoch: number) => void;
   setActiveResponse: (response?: CopilotResponse) => void;
   deleteResponse: (index: number) => void;
   clearHistory: () => void;
@@ -62,9 +65,54 @@ type CopilotState = {
   markNotificationsRead: () => void;
 };
 
+const WORKSPACE_STORAGE_KEY = "sql-copilot-session-workspace";
+
+function emptyWorkspace() {
+  return {
+    history: [] as CopilotResponse[],
+    pinnedQueries: [] as PinnedQuery[],
+    activeResponse: undefined as CopilotResponse | undefined,
+    preferences: { ...defaultWorkspacePreferences },
+    notificationsLastReadAt: 0,
+    mobileSidebarOpen: false,
+    commandPaletteOpen: false
+  };
+}
+
+function restoreWorkspace(identity?: string) {
+  const empty = emptyWorkspace();
+  if (typeof window === "undefined") return empty;
+  try {
+    const saved = JSON.parse(window.sessionStorage.getItem(WORKSPACE_STORAGE_KEY) ?? "null");
+    if (identity && saved?.identity === identity) {
+      return {
+        ...empty,
+        history: Array.isArray(saved.history) ? saved.history.slice(-6) : [],
+        pinnedQueries: Array.isArray(saved.pinnedQueries) ? saved.pinnedQueries.slice(0, 12) : [],
+        activeResponse: saved.activeResponse,
+        preferences: { ...defaultWorkspacePreferences, ...saved.preferences },
+        notificationsLastReadAt: Number(saved.notificationsLastReadAt) || 0
+      };
+    }
+    window.sessionStorage.removeItem(WORKSPACE_STORAGE_KEY);
+  } catch {
+    // Storage may be unavailable; an empty in-memory workspace is safe.
+  }
+  return empty;
+}
+
+function shellPreferences(persisted: unknown) {
+  const saved = persisted as Partial<CopilotState> | undefined;
+  return {
+    theme: saved?.theme === "light" ? "light" as const : "dark" as const,
+    sidebarCollapsed: saved?.sidebarCollapsed === true
+  };
+}
+
 export const useCopilotStore = create<CopilotState>()(
   persist(
-    (set) => ({
+    (set, get) => ({
+      workspaceEpoch: 0,
       sidebarCollapsed: false,
       mobileSidebarOpen: false,
       commandPaletteOpen: false,
@@ -73,15 +121,24 @@ export const useCopilotStore = create<CopilotState>()(
       pinnedQueries: [],
       preferences: defaultWorkspacePreferences,
       notificationsLastReadAt: 0,
+      activateWorkspace: (identity) => {
+        if (get().workspaceIdentity === identity && identity !== undefined) return;
+        const restored = restoreWorkspace(identity);
+        set((state) => ({
+          ...restored,
+          workspaceIdentity: identity,
+          workspaceEpoch: state.workspaceEpoch + 1
+        }));
+      },
       setSidebarCollapsed: (value) => set({ sidebarCollapsed: value }),
       setMobileSidebarOpen: (value) => set({ mobileSidebarOpen: value }),
       setCommandPaletteOpen: (value) => set({ commandPaletteOpen: value }),
       setTheme: (theme) => set({ theme }),
-      addResponse: (response) =>
-        set((state) => ({
+      addResponse: (response, expectedEpoch) =>
+        set((state) => state.workspaceIdentity && state.workspaceEpoch === expectedEpoch ? ({
           history: [...state.history, response].slice(-6),
           activeResponse: response
-        })),
+        }) : state),
       setActiveResponse: (response) => set({ activeResponse: response }),
       deleteResponse: (index) =>
         set((state) => {
@@ -112,15 +169,37 @@ export const useCopilotStore = create<CopilotState>()(
     }),
     {
       name: "sql-copilot-ui",
+      version: 1,
+      // Never migrate shared legacy chats into any account. Even a version-1
+      // record is merged through the same explicit non-sensitive allowlist.
+      migrate: (persisted) => shellPreferences(persisted),
+      merge: (persisted, current) => ({ ...current, ...shellPreferences(persisted) }),
       partialize: (state) => ({
         sidebarCollapsed: state.sidebarCollapsed,
-        theme: state.theme,
-        history: state.history,
-        pinnedQueries: state.pinnedQueries,
-        activeResponse: state.activeResponse,
-        preferences: state.preferences,
-        notificationsLastReadAt: state.notificationsLastReadAt
+        theme: state.theme
       })
     }
   )
 );
+
+// Only the current tab's server-validated login may restore conversation data.
+// Signing out or changing identity removes the one stored session workspace.
+useCopilotStore.subscribe((state) => {
+  if (typeof window === "undefined") return;
+  try {
+    if (!state.workspaceIdentity) {
+      window.sessionStorage.removeItem(WORKSPACE_STORAGE_KEY);
+      return;
+    }
+    window.sessionStorage.setItem(WORKSPACE_STORAGE_KEY, JSON.stringify({
+      identity: state.workspaceIdentity,
+      history: state.history,
+      pinnedQueries: state.pinnedQueries,
+      activeResponse: state.activeResponse,
+      preferences: state.preferences,
+      notificationsLastReadAt: state.notificationsLastReadAt
+    }));
+  } catch {
+    // Quota/private-mode errors must not fall back to shared persistent storage.
+  }
+});

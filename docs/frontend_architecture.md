@@ -31,7 +31,7 @@ middleware.ts           protected-route redirect
 - TanStack Query owns API state such as metrics, schema catalogs, request queues, and feedback.
 - AuthProvider owns the validated user and session-loading state.
 - Zustand owns UI state, active Copilot response, history, toasts, sidebar state, and theme.
-- Sidebar, theme, chat history, and active response persist; auth credentials do not enter local storage.
+- Only sidebar and theme persist in local storage. Chat history, bookmarks, active response and account preferences use a single tab-local session workspace restored only after `/auth/me` validates its user, role and session expiry. Logout, account/role changes and failed authentication clear that workspace and API caches.
 - The active Copilot response is shared across Explainable AI, Planner, Optimizer, and Execution.
 
 The typed API client sends `credentials: include`. Unsafe requests copy `sql_copilot_csrf` into `X-CSRF-Token`.
@@ -55,7 +55,7 @@ composer
 
 Suggestions cannot overlap messages or the textarea because they participate in normal flex layout. The strip preserves the complete cross-domain prompt catalog after a response and prepends at most two context-aware prompts from the selected tables. The composer is sticky inside the card, remains visible after results, and stays within mobile and desktop viewports. A message-end reference handles auto-scroll. Pending user messages keep the layout stable during requests, and long prose or highlighted SQL wraps instead of widening the page.
 
-Chat history persists in local UI storage with active-response state, search, per-message delete, clear, reviewed-SQL download, and explainability re-open controls. The download action writes only valid reviewed statements to a `.sql` file; it excludes prompts, provider/model information, traces, user records, and other internal UI metadata. Auth credentials do not enter local storage.
+Chat history is retained within the validated tab session across reloads, with active-response state, search, per-message delete, clear, reviewed-SQL download, and explainability re-open controls. The download action writes only valid reviewed statements to a `.sql` file; it excludes prompts, provider/model information, traces, user records, and other internal UI metadata. Auth credentials do not enter local storage.
 
 ## Product Views
 
@@ -95,3 +95,9 @@ Recent activity filters loaded trend rows by case-insensitive question text and 
 Direct/alternative counts inspect `fallback_used`; direct does not imply that no LLM ran. Fastest/slowest values are response latencies over the selected rows, using `latency_ms` or `execution_time * 1000`. Empty data displays zero and an empty state. A valid label represents recorded validation, not query execution.
 
 `components/ui/copilot-icon.tsx` provides a reusable local SVG React component across the workspace. The responsive shell, chat composer, schema graph, dashboard cards, and mobile toast placement retain their existing mobile behavior. The topbar command search opens the command palette; navigation is also available through the sidebar/mobile drawer.
+
+## Account isolation boundary
+
+Legacy unowned browser chats are discarded rather than assigned to the next user. API response epochs reject results started under a previous workspace, and SQL completion handlers independently check the epoch before writing history. Authentication transitions clear TanStack Query caches and toasts, then remount the workspace; private schema/metrics data cannot be carried into the next account by a reused query key. BroadcastChannel and focus/visibility/page restoration checks invalidate stale tabs. Local session storage is a browser convenience, not server-side authorization or an encrypted chat archive.
+
+The API validates signed JWT cookies against active SQLite sessions and enforces role/CSRF checks. Conversation context is selected from the authenticated user ID, never a user ID submitted in the SQL payload. `npx playwright test --config playwright.isolation.config.ts` exercises real account switches, reloads, delayed responses, private-schema caches, logout across tabs and session revocation using disposable loopback-only accounts.

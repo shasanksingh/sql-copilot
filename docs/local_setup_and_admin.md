@@ -313,4 +313,4 @@ The built-in SQLite database and in-memory rate limiter target local or single-n
 
 ## Production and current workspace
 
-Use the [Cloudflare and Oracle deployment runbook](cloudflare_oracle_deployment_guide.md) for production rather than exposing local development ports. The dashboard launcher pre-fills a Copilot question; submit it to generate SQL. Recent activity search/status controls filter loaded data, and regular-user metrics remain owner-scoped. See [the documentation index](README.md) and [release notes](release_notes.md).
+Use the Cloudflare and Oracle deployment runbook (local-only material) for production rather than exposing local development ports. The dashboard launcher pre-fills a Copilot question; submit it to generate SQL. Recent activity search/status controls filter loaded data, and regular-user metrics remain owner-scoped. See [the documentation index](README.md) and release notes (local-only material).
