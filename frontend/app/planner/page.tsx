@@ -117,15 +117,16 @@ function PlannerWorkspace() {
             position: resetPositions ? defaultPos : existingPos.get(step.id) ?? defaultPos,
             data: {
               label: (
-                <div className="min-w-36 text-left">
-                  <div className="text-[11px] uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                    {index + 1}. Stage
+                <div className="min-w-40 text-left">
+                  <div className="mb-2 h-1 rounded-full bg-gradient-to-r from-cyan-400 via-sky-400 to-indigo-500" />
+                  <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                    Stage {index + 1}
                   </div>
-                  <div className="mt-1 font-semibold text-slate-950 dark:text-white">{step.label}</div>
-                  <div className="mt-1.5 max-w-44 truncate text-xs text-slate-600 dark:text-slate-400">{step.detail}</div>
+                  <div className="mt-0.5 text-sm font-semibold text-slate-950 dark:text-white">{step.label}</div>
+                  <div className="mt-1 max-w-44 truncate text-xs text-slate-600 dark:text-slate-400">{step.detail}</div>
                   <Badge
                     tone={!applicable ? "slate" : score >= 70 ? "emerald" : score > 0 ? "amber" : "slate"}
-                    className="mt-2"
+                    className="mt-2 h-6"
                   >
                     {!applicable ? "N/A" : `${Math.round(score)}%`}
                   </Badge>
@@ -133,11 +134,11 @@ function PlannerWorkspace() {
               )
             },
             className: cn(
-              "rounded-xl border p-3.5 shadow-lg transition-all cursor-grab active:cursor-grabbing",
+              "rounded-2xl border p-3.5 shadow-lg transition-all cursor-grab active:cursor-grabbing",
               "bg-white/95 dark:bg-slate-950/95",
               isSelected
-                ? "border-cyan-400 ring-2 ring-cyan-400/50 shadow-glow"
-                : "border-slate-300/80 dark:border-white/15"
+                ? "border-cyan-400 ring-2 ring-cyan-400/50 shadow-[0_0_24px_rgba(34,211,238,0.28)]"
+                : "border-slate-300/80 hover:border-cyan-400/50 dark:border-white/15"
             )
           } satisfies Node;
         });
@@ -148,6 +149,7 @@ function PlannerWorkspace() {
           id: `${step.id}-${plannerSteps[index + 1].id}`,
           source: step.id,
           target: plannerSteps[index + 1].id,
+          type: "smoothstep",
           animated: Boolean(response),
           markerEnd: { type: MarkerType.ArrowClosed, color: "#22d3ee" },
           style: { stroke: "#22d3ee", strokeWidth: 2 }
@@ -292,7 +294,7 @@ function PlannerWorkspace() {
               )}
               {response?.query ? (
                 <div className="rounded-lg border border-slate-200/80 bg-slate-50/80 p-3 text-xs dark:border-white/10 dark:bg-white/[0.03]">
-                  <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">Active prompt</div>
+                  <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">Active question</div>
                   <div className="mt-1 font-medium text-slate-900 dark:text-slate-100">{response.query}</div>
                 </div>
               ) : null}

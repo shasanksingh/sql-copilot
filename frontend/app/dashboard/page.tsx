@@ -268,7 +268,7 @@ export default function DashboardPage() {
       label: "Schema tables",
       value: String(metrics?.enterprise_schema?.tables_count ?? schemaQuery.data?.tables.length ?? 0),
       helper: `${metrics?.enterprise_schema?.domains_count ?? 0} domains indexed`,
-      detail: "Tables available to the schema retriever and SQL planner.",
+      detail: "Tables available to schema search and the SQL planner.",
       icon: Database,
       tone: "indigo",
       actionHref: "/schema-explorer",
@@ -907,17 +907,18 @@ function RelationshipGraphModal({
         position: { x: column * 230, y: row * 145 },
         data: {
           label: (
-            <div className="min-w-32">
+            <div className="min-w-32 text-left">
+              <div className="mb-1.5 h-1 rounded-full bg-gradient-to-r from-cyan-400 via-sky-400 to-indigo-500" />
               <div className="truncate text-sm font-semibold text-[#f8fafc]">{table}</div>
-              <div className="mt-1 text-xs text-[#cbd5e1]">{degree.get(table) ?? 0} links</div>
+              <div className="mt-0.5 text-xs text-[#cbd5e1]">{degree.get(table) ?? 0} links</div>
             </div>
           )
         },
         style: {
-          border: "1px solid rgba(103,232,249,.28)",
-          borderRadius: 8,
-          background: "linear-gradient(145deg, rgba(15,23,42,.98), rgba(30,41,59,.92))",
-          boxShadow: "0 16px 40px rgba(8,145,178,.14)",
+          border: "1px solid rgba(103,232,249,.32)",
+          borderRadius: 12,
+          background: "linear-gradient(145deg, rgba(15,23,42,.98), rgba(30,41,59,.94))",
+          boxShadow: "0 16px 40px rgba(8,145,178,.18)",
           color: "white",
           padding: 12
         }
@@ -930,6 +931,7 @@ function RelationshipGraphModal({
         id: `${key}-${index}`,
         source: relationship.from_table,
         target: relationship.to_table,
+        type: "smoothstep",
         animated: isHighlighted,
         label: `${relationship.from_column} -> ${relationship.to_column}`,
         markerEnd: { type: MarkerType.ArrowClosed, color: isHighlighted ? "#22d3ee" : "#64748b" },

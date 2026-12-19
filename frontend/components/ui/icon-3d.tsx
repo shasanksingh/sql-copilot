@@ -3,51 +3,51 @@ import { cn } from "@/lib/utils";
 
 export type Icon3DTone = "cyan" | "emerald" | "amber" | "indigo" | "rose" | "slate";
 
-const toneClasses: Record<Icon3DTone, { base: string; side: string; icon: string; glow: string }> = {
+const toneClasses: Record<Icon3DTone, { face: string; glow: string; rim: string; icon: string }> = {
   cyan: {
-    base: "from-cyan-200 via-cyan-400 to-indigo-500",
-    side: "from-cyan-700 to-indigo-900",
-    icon: "text-slate-950",
-    glow: "shadow-cyan-500/25"
+    face: "from-cyan-300 via-sky-400 to-indigo-500",
+    glow: "shadow-[0_6px_18px_rgba(34,211,238,0.32)]",
+    rim: "border-white/75 dark:border-cyan-100/50",
+    icon: "text-slate-950"
   },
   emerald: {
-    base: "from-emerald-200 via-emerald-400 to-teal-600",
-    side: "from-emerald-700 to-teal-900",
-    icon: "text-slate-950",
-    glow: "shadow-emerald-500/25"
+    face: "from-emerald-300 via-teal-400 to-cyan-600",
+    glow: "shadow-[0_6px_18px_rgba(16,185,129,0.28)]",
+    rim: "border-white/75 dark:border-emerald-100/50",
+    icon: "text-slate-950"
   },
   amber: {
-    base: "from-amber-100 via-amber-400 to-rose-500",
-    side: "from-amber-700 to-rose-900",
-    icon: "text-slate-950",
-    glow: "shadow-amber-500/25"
+    face: "from-amber-200 via-orange-400 to-rose-500",
+    glow: "shadow-[0_6px_18px_rgba(251,191,36,0.28)]",
+    rim: "border-white/75 dark:border-amber-100/50",
+    icon: "text-slate-950"
   },
   indigo: {
-    base: "from-indigo-200 via-indigo-400 to-violet-700",
-    side: "from-indigo-800 to-violet-950",
-    icon: "text-slate-950",
-    glow: "shadow-indigo-500/25"
+    face: "from-indigo-300 via-violet-400 to-fuchsia-600",
+    glow: "shadow-[0_6px_18px_rgba(129,140,248,0.30)]",
+    rim: "border-white/75 dark:border-indigo-100/50",
+    icon: "text-slate-950"
   },
   rose: {
-    base: "from-rose-200 via-rose-400 to-red-700",
-    side: "from-rose-800 to-red-950",
-    icon: "text-slate-950",
-    glow: "shadow-rose-500/25"
+    face: "from-rose-300 via-pink-400 to-red-600",
+    glow: "shadow-[0_6px_18px_rgba(244,63,94,0.28)]",
+    rim: "border-white/75 dark:border-rose-100/50",
+    icon: "text-slate-950"
   },
   slate: {
-    base: "from-slate-200 via-slate-400 to-slate-700",
-    side: "from-slate-700 to-slate-950",
-    icon: "text-slate-950",
-    glow: "shadow-slate-500/20"
+    face: "from-slate-200 via-slate-300 to-slate-400 dark:from-slate-600 dark:via-slate-700 dark:to-slate-800",
+    glow: "shadow-[0_4px_12px_rgba(15,23,42,0.16)]",
+    rim: "border-white/80 dark:border-white/20",
+    icon: "text-slate-800 dark:text-slate-100"
   }
 };
 
 const sizes = {
-  xs: { box: "h-7 w-7", icon: "h-3.5 w-3.5", depth: "translate-y-1" },
-  sm: { box: "h-8 w-8", icon: "h-4 w-4", depth: "translate-y-1" },
-  md: { box: "h-10 w-10", icon: "h-5 w-5", depth: "translate-y-1.5" },
-  lg: { box: "h-12 w-12", icon: "h-6 w-6", depth: "translate-y-1.5" },
-  xl: { box: "h-16 w-16", icon: "h-8 w-8", depth: "translate-y-2" }
+  xs: { box: "h-7 w-7 rounded-lg", icon: "h-3.5 w-3.5" },
+  sm: { box: "h-8 w-8 rounded-lg", icon: "h-4 w-4" },
+  md: { box: "h-10 w-10 rounded-xl", icon: "h-5 w-5" },
+  lg: { box: "h-12 w-12 rounded-2xl", icon: "h-6 w-6" },
+  xl: { box: "h-14 w-14 rounded-2xl", icon: "h-7 w-7" }
 };
 
 export function Icon3D({
@@ -67,27 +67,17 @@ export function Icon3D({
   return (
     <span
       aria-hidden="true"
-      className={cn("relative inline-grid shrink-0 place-items-center", dimensions.box, className)}
+      className={cn(
+        "relative inline-grid shrink-0 place-items-center overflow-hidden border bg-gradient-to-br transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:scale-105",
+        dimensions.box,
+        palette.face,
+        palette.glow,
+        palette.rim,
+        className
+      )}
     >
-      <span
-        className={cn(
-          "absolute inset-x-1 bottom-0 top-2 rounded-[7px] bg-gradient-to-br opacity-90 blur-[0.2px]",
-          dimensions.depth,
-          palette.side
-        )}
-      />
-      <span
-        className={cn(
-          "relative grid h-full w-full place-items-center rounded-[7px] border border-white/70 bg-gradient-to-br shadow-lg ring-1 ring-slate-950/10 transition-transform duration-200 dark:border-white/55 dark:ring-white/10",
-          "before:absolute before:inset-x-1.5 before:top-1.5 before:h-2 before:rounded-full before:bg-white/45 before:content-['']",
-          "group-hover:-translate-y-0.5",
-          palette.base,
-          palette.glow
-        )}
-        style={{ transform: "perspective(90px) rotateX(8deg) rotateY(-9deg)" }}
-      >
-        <Icon className={cn(dimensions.icon, palette.icon, "relative drop-shadow-[0_1px_0_rgba(255,255,255,0.55)] dark:drop-shadow-[0_1px_1px_rgba(2,6,23,0.55)]")} strokeWidth={2.45} />
-      </span>
+      <span className="pointer-events-none absolute inset-x-0 top-0 h-1/2 bg-gradient-to-b from-white/45 to-transparent" />
+      <Icon className={cn(dimensions.icon, palette.icon, "relative drop-shadow-[0_1px_0_rgba(255,255,255,0.4)]")} strokeWidth={2.25} />
     </span>
   );
 }

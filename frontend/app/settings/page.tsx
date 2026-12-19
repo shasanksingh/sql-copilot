@@ -348,7 +348,7 @@ export default function SettingsPage() {
           <CardHeader className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
             <CardTitle className="flex items-center gap-2">
               <BrainCircuit className="h-4 w-4 text-cyan-600 dark:text-cyan-200" />
-              LLM Provider
+              Query Engine Provider
             </CardTitle>
             <div className="flex flex-wrap items-center gap-2">
               <Badge tone={statusTone}>{statusLabel}</Badge>
@@ -366,7 +366,7 @@ export default function SettingsPage() {
               />
               <RuntimeStat
                 icon={<Zap className="h-4 w-4" />}
-                label="Model"
+                label="Engine"
                 value={providerStatus?.model || form.model}
               />
               <RuntimeStat
@@ -389,18 +389,18 @@ export default function SettingsPage() {
                       value={form.provider}
                       onChange={(event) => updateForm("provider", event.target.value)}
                       className="h-11 w-full rounded-xl border border-slate-200/80 bg-white px-3 text-sm text-slate-900 outline-none focus:border-cyan-400 focus:ring-4 focus:ring-cyan-300/15 dark:border-white/10 dark:bg-slate-950/70 dark:text-white"
-                      aria-label="LLM provider"
+                      aria-label="Query engine provider"
                     >
                       <option value="nvidia">NVIDIA</option>
                       <option value="openai">Custom OpenAI-Compatible</option>
                       <option value="local">Local Planner</option>
                     </select>
                   </Field>
-                  <Field label="Model">
+                  <Field label="Engine">
                     <Input
                       value={form.model}
                       onChange={(event) => updateForm("model", event.target.value)}
-                      aria-label="LLM model"
+                      aria-label="Engine preset"
                     />
                   </Field>
                 </div>
@@ -408,7 +408,7 @@ export default function SettingsPage() {
                   <Input
                     value={form.baseUrl}
                     onChange={(event) => updateForm("baseUrl", event.target.value)}
-                    aria-label="LLM base URL"
+                    aria-label="Provider base URL"
                   />
                 </Field>
                 <div className="space-y-1.5">
@@ -422,7 +422,7 @@ export default function SettingsPage() {
                       type={showApiKey ? "text" : "password"}
                       className="pl-9 pr-10"
                       placeholder={provider?.api_key_present ? "Stored key will be reused" : "Enter provider key"}
-                      aria-label="LLM API key"
+                      aria-label="Provider API key"
                     />
                     <button
                       type="button"
@@ -475,7 +475,7 @@ export default function SettingsPage() {
                       value={form.timeoutSeconds}
                       onChange={(event) => updateForm("timeoutSeconds", event.target.value)}
                       inputMode="numeric"
-                      aria-label="LLM timeout seconds"
+                      aria-label="Provider timeout seconds"
                     />
                   </Field>
                 </div>
@@ -756,7 +756,7 @@ export default function SettingsPage() {
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between gap-2">
-            <CardTitle className="flex items-center gap-2"><SlidersHorizontal className="h-4 w-4 text-cyan-600 dark:text-cyan-200" />Agent Configuration</CardTitle>
+            <CardTitle className="flex items-center gap-2"><SlidersHorizontal className="h-4 w-4 text-cyan-600 dark:text-cyan-200" />Query Review Settings</CardTitle>
             <Button
               variant="ghost"
               className="h-8 px-2.5 text-xs"

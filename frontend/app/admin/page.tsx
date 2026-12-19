@@ -71,7 +71,7 @@ export default function AdminPage() {
         queryClient.invalidateQueries({ queryKey: ["relationships"] }),
         queryClient.invalidateQueries({ queryKey: ["admin-audit-logs"] })
       ]);
-      pushToast({ title: "Confidential catalog imported", description: "The administrator retrieval index is ready.", variant: "success" });
+      pushToast({ title: "Confidential catalog imported", description: "The administrator schema index is ready.", variant: "success" });
     },
     onError: (error) => pushToast({
       title: "Catalog import failed",
@@ -155,7 +155,7 @@ export default function AdminPage() {
     <AppShell>
       <PageHeader
         title="Administrator Console"
-        description="Manage confidential schema retrieval, account access, review queues, and system audit activity."
+        description="Manage confidential schema search, account access, review queues, and system audit activity."
       />
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -210,7 +210,7 @@ export default function AdminPage() {
                   value={searchText}
                   onChange={(event) => setSearchText(event.target.value)}
                   onKeyDown={(event) => event.key === "Enter" && void runSearch()}
-                  placeholder="Test private schema retrieval"
+                  placeholder="Test private schema search"
                 />
                 <Button variant="outline" onClick={() => void runSearch()} disabled={!privateSchema.data?.enabled}>
                   <Search className="h-4 w-4" />Search index
@@ -242,10 +242,10 @@ export default function AdminPage() {
               {privateSchema.data?.embedding ? (
                 <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400">
                   <FileKey2 className="h-4 w-4 text-cyan-300" />
-                  <span>{privateSchema.data.embedding.algorithm}</span>
-                  <span>· {privateSchema.data.embedding.dimensions} dimensions</span>
-                  <span>· local embeddings</span>
-                  <span>· remote model {privateSchema.data.remote_llm_enabled ? "approved" : "blocked"}</span>
+                  <span>local schema index</span>
+                  <span>· {privateSchema.data.embedding.dimensions} features</span>
+                  <span>· stored on server</span>
+                  <span>· external service {privateSchema.data.remote_llm_enabled ? "approved" : "blocked"}</span>
                   <span>· {privateSchema.data.embedding.catalog_fingerprint}</span>
                 </div>
               ) : null}

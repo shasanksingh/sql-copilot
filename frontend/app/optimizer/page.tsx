@@ -96,7 +96,7 @@ export default function OptimizerPage() {
                 <Gauge className="h-5 w-5 text-cyan-600 dark:text-cyan-200" />
                 <div>
                   <div className="text-sm font-medium text-slate-950 dark:text-white">{risk}</div>
-                  <div className="mt-1 text-xs text-slate-500">Confidence {active?.insights.confidence ?? 0}% / semantic {Math.round(active?.insights.confidence_breakdown?.semantic ?? 0)}%</div>
+                  <div className="mt-1 text-xs text-slate-500">Confidence {active?.insights.confidence ?? 0}% / business fit {Math.round(active?.insights.confidence_breakdown?.semantic ?? 0)}%</div>
                 </div>
               </div>
             </CardContent>

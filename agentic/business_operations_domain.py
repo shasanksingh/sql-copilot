@@ -44,6 +44,12 @@ def parse_business_operations_rule(
     if not q:
         return None
 
+    wants_aggregation = bool(
+        re.search(r"\b(count|total|sum|avg|average|min|max|minimum|maximum|trend|how many|number of|group by)\b", q)
+    )
+    if wants_aggregation:
+        return None
+
     mentions_associate = bool(re.search(r"\b(associate|associates|staff|team member|consultant|workforce)\b", q))
     # Associate availability and activity requests are deliberately handled by
     # the query planner. Unlike a fixed report template, it can preserve the
@@ -51,7 +57,14 @@ def parse_business_operations_rule(
     mentions_assignment = bool(re.search(r"\b(assignment|assignments|allocation|staffing)\b", q))
     mentions_project = bool(re.search(r"\b(project|projects|delivery)\b", q))
     wants_active_assignment = bool(re.search(r"\b(active|current|ongoing|open)\b", q))
-    if mentions_assignment and (mentions_associate or mentions_project) and {"associates", "associate_assignments", "projects"}.issubset(tables):
+    wants_non_project_breakdown = bool(re.search(r"\b(?:by|per)\s+(assignment\s+status|status|role|assignment\s+role|allocation|month|week|quarter|year)\b", q))
+    if (
+        mentions_assignment
+        and (mentions_project or wants_active_assignment)
+        and (mentions_associate or mentions_project)
+        and not wants_non_project_breakdown
+        and {"associates", "associate_assignments", "projects"}.issubset(tables)
+    ):
         status_filter = "WHERE LOWER(aa.assignment_status) = 'active'\n" if wants_active_assignment else ""
         return {
             "name": "business_associate_assignments_by_project",

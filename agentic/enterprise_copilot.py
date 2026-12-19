@@ -44,7 +44,7 @@ except ImportError:  # pragma: no cover
 TokenSet = set[str]
 # Bump when planner semantics change so a formerly reviewed response cannot
 # outlive a schema/query-behaviour correction (for example SELECT * listings).
-QUERY_CACHE_VERSION = "enterprise-v16"
+QUERY_CACHE_VERSION = "enterprise-v17"
 
 
 def _tokens(text: str) -> list[str]:
@@ -841,14 +841,43 @@ class QueryPlannerAgent:
         if intent.aggregations:
             agg = intent.aggregations[0]
             target = self._best_aggregation_column(agg, main_table, matches, entities)
+            if agg in {"SUM", "AVG", "MIN", "MAX"} and (target == "id" or target.endswith("_id")):
+                agg = "COUNT"
             alias = "record_count" if agg == "COUNT" else f"{agg.lower()}_{target.replace('*', 'rows')}"
             aggregations.append({"function": agg, "table": main_table, "column": target, "alias": alias})
             if intent.group_by:
-                group_candidates = [
-                    match.column for match in matches
-                    if match.kind == "column" and match.column and match.table == main_table and match.column != target
-                ]
-                group_col = group_candidates[0] if group_candidates else self._default_group_column(main_table)
+                # Prefer the column explicitly named after "by" / "per", and avoid grouping on PK/FK ids.
+                by_match = re.search(r"\b(?:by|per)\s+([a-z0-9_ ]+?)(?=\s+(?:for|in|from|where|on|during|with|and|or|having|order|limit)\b|[?.!,;]|$)", query.lower())
+                by_phrase = re.sub(r"\s+", " ", by_match.group(1)).strip() if by_match else ""
+                group_col = None
+                if by_phrase:
+                    by_tokens = set(_tokens(by_phrase))
+                    best_by_score = 0
+                    for col in self.graph.column_order.get(main_table, []):
+                        if col == target:
+                            continue
+                        col_norm = col.replace("_", " ")
+                        col_tokens = set(_tokens(col_norm))
+                        if col_norm == by_phrase or col == by_phrase:
+                            group_col = col
+                            best_by_score = 99
+                            break
+                        overlap = len(col_tokens & by_tokens)
+                        if overlap > best_by_score and not (col == "id" or col.endswith("_id")):
+                            best_by_score = overlap
+                            group_col = col
+                if not group_col:
+                    group_candidates = [
+                        match.column for match in matches
+                        if match.kind == "column" and match.column and match.table == main_table and match.column != target
+                        and not (match.column == "id" or match.column.endswith("_id"))
+                    ]
+                    if not group_candidates:
+                        group_candidates = [
+                            match.column for match in matches
+                            if match.kind == "column" and match.column and match.table == main_table and match.column != target
+                        ]
+                    group_col = group_candidates[0] if group_candidates else self._default_group_column(main_table)
                 if group_col:
                     group_by.append((main_table, group_col))
                     selected_columns = [(main_table, group_col)]
@@ -907,8 +936,6 @@ class QueryPlannerAgent:
         q = re.sub(r"\s+", " ", query.lower()).strip()
         if not re.search(r"\b(show|list|display|get|give|fetch)\b", q):
             return False
-        if not re.search(r"\b(all|details?|records?|entries|data)\b", q):
-            return False
         disallowed = {
             "where", "with", "having", "above", "below", "before", "after",
             "between", "working", "assigned", "available", "active", "open",
@@ -925,19 +952,25 @@ class QueryPlannerAgent:
         # (`SELECT *`) rather than turning the table match into a hard-coded
         # projection.  Only a genuinely column-specific word opts out.
         query_terms = set(_tokens(q))
-        table_terms = set(_tokens(main_table)) | set(_tokens(_singular(main_table)))
+        table_words = _tokens(main_table.replace("_", " "))
+        table_terms = set(table_words) | {_singular(tok) for tok in table_words} | set(_tokens(main_table)) | set(_tokens(_singular(main_table)))
         label = self.labels.get(main_table, "")
-        table_terms.update(_tokens(label))
+        table_terms.update(_tokens(label.replace("_", " ")))
+        for hint in getattr(self, "table_hints", {}).get(main_table, set()):
+            table_terms.update(_tokens(hint.replace("_", " ")))
+        query_terms = set(entities.canonical_terms or query_terms) | query_terms
         generic_terms = {
             "all", "detail", "details", "record", "records", "entry", "entries",
             "data", "information", "show", "list", "display", "get", "give", "fetch",
-            "id", "identifier",
+            "me", "the", "from", "of", "table", "rows", "id", "identifier",
         }
         for column in self.graph.column_order.get(main_table, []):
-            column_specific_terms = set(_tokens(column)) - table_terms - generic_terms
+            column_specific_terms = set(_tokens(column.replace("_", " "))) - table_terms - generic_terms
             if column_specific_terms & query_terms:
                 return False
-        return True
+        has_full_cue = bool(re.search(r"\b(all|details?|records?|entries|data|table|rows)\b", q))
+        non_table_terms = set(entities.canonical_terms or query_terms) - table_terms - generic_terms
+        return has_full_cue or not non_table_terms
 
     def _contextual_text_filters(
         self,
@@ -1886,14 +1919,14 @@ class QueryPlannerAgent:
         for candidate in (
             "invoice_amount", "total_amount", "amount", "revenue", "budget",
             "project_budget", "salary", "employee_salary", "hours_spent",
+            "allocation_percent",
         ):
             if candidate in self.graph.columns.get(table, set()):
                 return candidate
         for column in numeric_columns:
             if not column.endswith("_id") and column != "id":
                 return column
-        id_cols = [col for col in table_columns if col.endswith("_id") or col == "id"]
-        return id_cols[0] if id_cols else "*"
+        return "*"
 
     def _explicit_requested_columns(self, table: str, entities: EntityExtraction) -> list[tuple[str, str]]:
         query_terms = set(entities.raw_terms) | set(entities.canonical_terms)
@@ -1979,7 +2012,7 @@ class SQLGenerationAgent:
         if plan.ambiguity_options:
             return "Clarification required before SQL generation."
 
-        if plan.select_all and not plan.joins and not plan.filters and not plan.aggregations:
+        if plan.select_all and not plan.joins and not plan.filters and not plan.aggregations and not plan.order_by and not plan.limit:
             sql = f"SELECT *\nFROM {plan.main_table};"
             self.last_alignment = self.audit_alignment(plan, sql)
             return sql

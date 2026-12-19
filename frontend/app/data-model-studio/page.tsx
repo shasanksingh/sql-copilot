@@ -277,8 +277,8 @@ export default function DataModelStudioPage() {
             <CardContent className="space-y-3">
               <div className="grid gap-3 sm:grid-cols-3">
                 <Metric label="Version" value={metadataQuery.data?.status.version ?? 0} />
-                <Metric label="BM25" value={metadataQuery.data?.status.bm25_enabled ? "on" : "off"} />
-                <Metric label="FAISS" value={metadataQuery.data?.status.faiss_enabled ? "on" : "off"} />
+                <Metric label="Keyword index" value={metadataQuery.data?.status.bm25_enabled ? "on" : "off"} />
+                <Metric label="Fast index" value={metadataQuery.data?.status.faiss_enabled ? "on" : "off"} />
               </div>
               <div className="max-h-72 space-y-2 overflow-auto pr-1 scrollbar-thin">
                 {dynamicTables.map((table) => (

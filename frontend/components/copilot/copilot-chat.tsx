@@ -7,6 +7,7 @@ import {
   Braces,
   Check,
   Clock,
+  Code2,
   Copy,
   Download,
   Mic,
@@ -17,6 +18,7 @@ import {
   Square,
   Trash2,
   UserRound,
+  Wrench,
   X,
   Zap
 } from "lucide-react";
@@ -62,11 +64,24 @@ function findColumn(table: SchemaCatalogTable, matcher: (column: SchemaCatalogCo
   return table.columns.find(matcher);
 }
 
+function isIdentifierColumn(column: SchemaCatalogColumn) {
+  const name = column.name.toLowerCase();
+  return Boolean(column.is_pk || column.is_fk)
+    || name === "id"
+    || name.endsWith("_id")
+    || name.endsWith("_code")
+    || name.endsWith("_number")
+    || name.endsWith("_num")
+    || name.endsWith("_key")
+    || /(phone|zip|postal|year)$/.test(name);
+}
+
 function isNumericColumn(column: SchemaCatalogColumn) {
+  if (isIdentifierColumn(column)) return false;
   const type = column.data_type.toLowerCase();
   const name = column.name.toLowerCase();
-  return /(int|decimal|numeric|number|float|double|money|currency)/.test(type)
-    || /(amount|revenue|budget|cost|price|salary|hours|score|total)/.test(name);
+  return /(decimal|numeric|float|double|money|currency|int)/.test(type)
+    || /(amount|revenue|budget|cost|price|salary|hours|score|percent|rate|qty|quantity|total)/.test(name);
 }
 
 function isDateColumn(column: SchemaCatalogColumn) {
@@ -77,10 +92,13 @@ function isDateColumn(column: SchemaCatalogColumn) {
 
 function promptsForTable(table: SchemaCatalogTable) {
   const subject = humanize(table.name);
-  const status = findColumn(table, (column) => /(^status$|_status$|state|priority|severity|environment|tier|department|industry)/i.test(column.name));
+  const status = findColumn(
+    table,
+    (column) => !isIdentifierColumn(column) && /(^status$|_status$|state|priority|severity|environment|tier|department|industry|role)/i.test(column.name)
+  );
   const date = findColumn(table, isDateColumn);
   const measure = findColumn(table, isNumericColumn);
-  const display = findColumn(table, (column) => /(name|title|label|email|description)/i.test(column.name));
+  const display = findColumn(table, (column) => !isIdentifierColumn(column) && /(name|title|label|email|description)/i.test(column.name));
   const prompts = new Set<string>();
 
   prompts.add(`List ${subject}`);
@@ -232,78 +250,92 @@ export function CopilotChat() {
   };
 
   return (
-    <div className={activeResponse ? "grid min-w-0 gap-3 xl:h-[calc(100dvh-10.75rem)] xl:grid-cols-[minmax(0,1fr)_360px] 2xl:grid-cols-[minmax(0,1fr)_390px]" : "grid min-w-0 gap-3 xl:h-[calc(100dvh-10.75rem)]"}>
-      <Card className="flex min-h-0 min-w-0 flex-col overflow-visible xl:h-full xl:overflow-hidden">
-        <CardHeader className="flex shrink-0 flex-col gap-2 px-3 py-2 sm:flex-row sm:items-center sm:justify-between sm:px-4">
+    <div className={activeResponse ? "grid min-w-0 gap-3 xl:h-[calc(100dvh-10.75rem)] xl:grid-cols-[minmax(0,1fr)_380px] 2xl:grid-cols-[minmax(0,1fr)_410px]" : "grid min-w-0 gap-3 xl:h-[calc(100dvh-10.75rem)]"}>
+      <Card className="relative flex min-h-0 min-w-0 flex-col overflow-visible xl:h-full xl:overflow-hidden">
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-cyan-400 via-sky-400 to-indigo-500 opacity-85" />
+        <CardHeader className="flex shrink-0 flex-col gap-2 px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:px-4">
           <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-cyan-400 to-indigo-500 text-slate-950 shadow-sm">
+              <Bot className="h-4 w-4" />
+            </span>
             <CardTitle>Conversation</CardTitle>
-            {history.length ? <Badge tone="slate">{history.length}</Badge> : null}
+            {history.length ? <Badge tone="cyan">{history.length}</Badge> : null}
           </div>
           <div className="flex min-w-0 flex-1 items-center gap-2 sm:max-w-md">
             <div className="relative min-w-0 flex-1">
               <Search className="pointer-events-none absolute left-3 top-2 h-4 w-4 text-slate-500" />
               <Input
-                className="h-8 pl-9"
+                className="h-8 rounded-lg pl-9 text-xs"
                 value={historyFilter}
                 onChange={(event) => setHistoryFilter(event.target.value)}
                 placeholder="Search chats"
                 aria-label="Search chats"
               />
             </div>
-            <Button title="Download reviewed SQL" aria-label="Download reviewed SQL" variant="outline" className="h-8 w-8 px-0" onClick={exportHistory} disabled={!history.some((item) => isSqlAnswer(item) && item.insights.valid && !item.insights.generic_sql)}>
+            <Button title="Download reviewed SQL" aria-label="Download reviewed SQL" variant="outline" className="h-8 w-8 rounded-lg px-0" onClick={exportHistory} disabled={!history.some((item) => isSqlAnswer(item) && item.insights.valid && !item.insights.generic_sql)}>
               <Download className="h-4 w-4" />
             </Button>
-            <Button title="Clear chat history" aria-label="Clear chat history" variant="outline" className="h-8 w-8 px-0" onClick={clearHistory} disabled={!history.length}>
+            <Button title="Clear chat history" aria-label="Clear chat history" variant="outline" className="h-8 w-8 rounded-lg px-0" onClick={clearHistory} disabled={!history.length}>
               <Trash2 className="h-4 w-4" />
             </Button>
           </div>
         </CardHeader>
         <CardContent className="flex min-h-0 flex-1 flex-col p-0">
-          <div className="min-h-[240px] max-h-[52dvh] flex-none space-y-3 overflow-y-auto overscroll-y-auto px-2.5 py-3 touch-pan-y sm:px-3 xl:min-h-0 xl:max-h-none xl:flex-1 xl:overscroll-contain scrollbar-thin">
+          <div className="min-h-[240px] max-h-[52dvh] flex-none space-y-4 overflow-y-auto overscroll-y-auto px-3 py-3.5 touch-pan-y sm:px-4 xl:min-h-0 xl:max-h-none xl:flex-1 xl:overscroll-contain scrollbar-thin">
             <AnimatePresence>
               {filteredHistory.map(({ item, index }) => {
                 const isActive = activeResponse === item || (activeResponse?.query === item.query && activeResponse?.sql === item.sql);
                 const sqlReady = isSqlAnswer(item);
+                const langLabel = SQL_LANGUAGES.find((option) => option.value === item.insights.target_language)?.label ?? "SQL";
                 const clarificationOptions = item.insights.clarification_options ?? [];
                 return (
-                  <motion.div key={`${index}-${item.query}-${item.insights.confidence}`} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="space-y-2">
-                    <Message icon={<UserRound className="h-4 w-4" />} tone="user">{item.query}</Message>
-                    <Message icon={<Bot className="h-4 w-4" />} tone="assistant" active={isActive}>
-                      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex flex-wrap gap-2">
+                  <motion.div key={`${index}-${item.query}-${item.insights.confidence}`} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="space-y-2.5">
+                    <Message icon={<UserRound className="h-3.5 w-3.5" />} tone="user">{item.query}</Message>
+                    <Message icon={<Bot className="h-3.5 w-3.5" />} tone="assistant" active={isActive}>
+                      <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap gap-1.5">
                           <Badge tone={item.insights.generic_sql ? "amber" : item.insights.valid ? "emerald" : "amber"}>
                             {item.insights.generic_sql ? "Draft SQL" : sqlReady ? (item.insights.valid ? "Reviewed SQL" : "Needs review") : "Schema reference"}
                           </Badge>
                           {sqlReady ? <Badge tone="indigo">{item.insights.generic_sql ? `${item.insights.confidence}% draft confidence` : `${item.insights.confidence}% confidence`}</Badge> : <Badge tone="slate">No SQL generated</Badge>}
-                          {item.insights.target_language && item.insights.target_language !== "sql" ? <Badge tone="cyan">{SQL_LANGUAGES.find((option) => option.value === item.insights.target_language)?.label ?? item.insights.target_language}</Badge> : null}
+                          {item.insights.target_language && item.insights.target_language !== "sql" ? <Badge tone="cyan">{langLabel}</Badge> : null}
                           {item.insights.cache_hit ? <Badge tone="cyan">Saved answer</Badge> : null}
                           {(item.insights.repair_attempts ?? 0) > 0 ? <Badge tone="amber">{item.insights.repair_attempts} refinement{item.insights.repair_attempts === 1 ? "" : "s"}</Badge> : null}
                         </div>
                         <div className="flex items-center gap-1">
-                          <Button variant={isActive ? "outline" : "ghost"} className="h-8 px-2" onClick={() => setActiveResponse(item)} aria-label="Open decision trail" title="Inspect decision trail">
-                            <Sparkles className="h-4 w-4" />
+                          <Button variant={isActive ? "subtle" : "ghost"} className="h-7 rounded-lg px-2 text-xs" onClick={() => setActiveResponse(item)} aria-label="Open decision trail" title="Inspect query review">
+                            <Sparkles className="h-3.5 w-3.5" />
+                            <span className="hidden sm:inline">Review</span>
                           </Button>
-                          <Button variant="ghost" className="h-8 px-2" onClick={() => void copySql(item.sql, index)} aria-label="Copy SQL" title="Copy SQL">
-                            {copiedIndex === index ? <Check className="h-4 w-4 text-emerald-500 dark:text-emerald-300" /> : <Copy className="h-4 w-4" />}
+                          <Button variant="ghost" className="h-7 w-7 rounded-lg px-0" onClick={() => void copySql(item.sql, index)} aria-label="Copy SQL" title="Copy SQL">
+                            {copiedIndex === index ? <Check className="h-3.5 w-3.5 text-emerald-500 dark:text-emerald-300" /> : <Copy className="h-3.5 w-3.5" />}
                           </Button>
-                          <Button variant="ghost" className="h-8 px-2" onClick={() => deleteResponse(index)} aria-label="Delete chat" title="Delete chat">
-                            <Trash2 className="h-4 w-4" />
+                          <Button variant="ghost" className="h-7 w-7 rounded-lg px-0" onClick={() => deleteResponse(index)} aria-label="Delete chat" title="Delete chat">
+                            <Trash2 className="h-3.5 w-3.5" />
                           </Button>
                         </div>
                       </div>
-                      <div className="mb-2 flex items-center justify-between gap-2 rounded-lg border border-cyan-300/20 bg-cyan-300/10 p-2 xl:hidden">
-                        <div className="min-w-0"><div className="text-xs font-semibold text-cyan-800 dark:text-cyan-100">Review this answer</div><div className="text-[11px] text-slate-500 dark:text-slate-400">Scores, checks, and workflow</div></div>
-                        <Button variant="outline" className="h-8 shrink-0 px-2.5 text-xs" onClick={() => setMobileReview(item)}>
+                      <div className="mb-2 flex items-center justify-between gap-2 rounded-xl border border-cyan-300/25 bg-gradient-to-r from-cyan-500/10 to-indigo-500/10 p-2 xl:hidden">
+                        <div className="min-w-0">
+                          <div className="text-xs font-semibold text-cyan-800 dark:text-cyan-100">Review this answer</div>
+                          <div className="text-[11px] text-slate-500 dark:text-slate-400">Scores, checks, and steps</div>
+                        </div>
+                        <Button variant="outline" className="h-8 shrink-0 rounded-lg px-2.5 text-xs" onClick={() => setMobileReview(item)}>
                           <Sparkles className="h-3.5 w-3.5" />
                           View review
                         </Button>
                       </div>
-                      <SqlBlock sql={item.sql} />
+                      <SqlBlock
+                        sql={item.sql}
+                        label={sqlReady ? langLabel : "Details"}
+                        copied={copiedIndex === index}
+                        onCopy={() => void copySql(item.sql, index)}
+                      />
                       {sqlReady ? (
                         <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
                           <Button
-                            variant="outline"
-                            className="h-7 px-2.5 text-xs"
+                            variant="subtle"
+                            className="h-7 rounded-lg px-2.5 text-xs"
                             onClick={() => {
                               setActiveResponse(item);
                               router.push("/execution");
@@ -314,7 +346,7 @@ export function CopilotChat() {
                           </Button>
                           <Button
                             variant="outline"
-                            className="h-7 px-2.5 text-xs"
+                            className="h-7 rounded-lg px-2.5 text-xs"
                             onClick={() => {
                               setActiveResponse(item);
                               router.push("/planner");
@@ -325,7 +357,7 @@ export function CopilotChat() {
                           </Button>
                           <Button
                             variant="outline"
-                            className="h-7 px-2.5 text-xs"
+                            className="h-7 rounded-lg px-2.5 text-xs"
                             onClick={() => {
                               setActiveResponse(item);
                               router.push("/optimizer");
@@ -334,10 +366,21 @@ export function CopilotChat() {
                             <Zap className="h-3.5 w-3.5" />
                             Optimizer
                           </Button>
+                          <Button
+                            variant="ghost"
+                            className="h-7 rounded-lg px-2.5 text-xs"
+                            onClick={() => {
+                              setActiveResponse(item);
+                              router.push(`/sql-repair?sql=${encodeURIComponent(item.sql)}`);
+                            }}
+                          >
+                            <Wrench className="h-3.5 w-3.5" />
+                            Repair
+                          </Button>
                         </div>
                       ) : null}
                       {clarificationOptions.length ? (
-                        <div className="mt-2.5 rounded-lg border border-amber-300/25 bg-amber-500/10 p-2.5">
+                        <div className="mt-2.5 rounded-xl border border-amber-300/30 bg-amber-500/10 p-2.5">
                           <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-amber-800 dark:text-amber-200">
                             Clarification options
                           </div>
@@ -346,7 +389,7 @@ export function CopilotChat() {
                               <Button
                                 key={option}
                                 variant="outline"
-                                className="h-7 px-2.5 text-xs"
+                                className="h-7 rounded-lg px-2.5 text-xs"
                                 onClick={() => submit(`${item.query} (${option})`)}
                                 disabled={mutation.isPending}
                               >
@@ -356,48 +399,55 @@ export function CopilotChat() {
                           </div>
                         </div>
                       ) : null}
-                      {item.insights.generic_sql ? <div className="mt-2 rounded-md border border-amber-300/20 bg-amber-300/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-100">This is a generic SQL draft. Connect or register the target schema before it can be treated as reviewed SQL.</div> : null}
-                      {index === history.length - 1 && suggestions.length ? <div className="mt-3 border-t border-slate-200/80 pt-3 dark:border-white/10 xl:hidden"><div className="mb-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500">Recommended next questions</div><div className="flex max-w-full gap-2 overflow-x-auto pb-1 scrollbar-thin">{suggestions.slice(0, 4).map((suggestion) => <Button key={suggestion} variant="outline" className="h-8 shrink-0 px-2.5 text-xs" onClick={() => submit(suggestion)} disabled={mutation.isPending}>{suggestion}</Button>)}</div></div> : null}
+                      {item.insights.generic_sql ? <div className="mt-2 rounded-lg border border-amber-300/25 bg-amber-300/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-100">This is a generic SQL draft. Connect or register the target schema before it can be treated as reviewed SQL.</div> : null}
+                      {index === history.length - 1 && suggestions.length ? <div className="mt-3 border-t border-slate-200/80 pt-3 dark:border-white/10 xl:hidden"><div className="mb-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500">Recommended next questions</div><div className="flex max-w-full gap-2 overflow-x-auto pb-1 scrollbar-thin">{suggestions.slice(0, 4).map((suggestion) => <Button key={suggestion} variant="outline" className="h-8 shrink-0 rounded-lg px-2.5 text-xs" onClick={() => submit(suggestion)} disabled={mutation.isPending}>{suggestion}</Button>)}</div></div> : null}
                     </Message>
                   </motion.div>
                 );
               })}
             </AnimatePresence>
-            {pendingQuery ? <Message icon={<UserRound className="h-4 w-4" />} tone="user">{pendingQuery}</Message> : null}
+            {pendingQuery ? <Message icon={<UserRound className="h-3.5 w-3.5" />} tone="user">{pendingQuery}</Message> : null}
             {mutation.isPending ? (
-              <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="flex gap-3">
-                <div className="mt-1 text-cyan-600 dark:text-cyan-200"><Bot className="h-4 w-4" /></div>
-                <div className="flex min-w-0 flex-1 items-center gap-3 rounded-lg border border-cyan-300/30 bg-cyan-300/10 p-3 text-sm text-cyan-800 dark:text-cyan-100">
+              <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="flex gap-2.5">
+                <div className="mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-cyan-400 to-indigo-500 text-slate-950">
+                  <Bot className="h-3.5 w-3.5" />
+                </div>
+                <div className="flex min-w-0 flex-1 items-center gap-3 rounded-xl border border-cyan-300/30 bg-gradient-to-r from-cyan-500/10 to-indigo-500/10 p-3 text-sm text-cyan-800 dark:text-cyan-100">
                   <Clock className="h-4 w-4 animate-spin" />
                   Reviewing your request, building the query, and checking it for safety...
                 </div>
               </motion.div>
             ) : null}
             {history.length > 0 && !filteredHistory.length && (
-              <div className="flex min-h-32 items-center justify-center rounded-lg border border-dashed border-slate-300 px-4 text-center text-sm text-slate-500 dark:border-white/10">
+              <div className="flex min-h-32 items-center justify-center rounded-xl border border-dashed border-slate-300 px-4 text-center text-sm text-slate-500 dark:border-white/10">
                 No chats match the current search.
               </div>
             )}
             {!history.length && !pendingQuery && (
-              <div className="flex min-h-48 flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-slate-300 px-4 text-center text-sm text-slate-500 dark:border-white/10">
-                <Sparkles className="h-5 w-5 text-cyan-500" />
-                <span>Ask a business question or pick a suggested prompt below to generate a reviewed SQL query.</span>
+              <div className="flex min-h-56 flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-slate-300/90 bg-gradient-to-br from-cyan-500/[0.04] via-transparent to-indigo-500/[0.05] px-6 text-center dark:border-white/15">
+                <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-cyan-400 to-indigo-500 text-slate-950 shadow-lg">
+                  <Sparkles className="h-6 w-6" />
+                </span>
+                <div className="max-w-md">
+                  <div className="text-sm font-semibold text-slate-900 dark:text-white">Start a data question</div>
+                  <p className="mt-1 text-xs leading-5 text-slate-500">Ask in plain language or select a suggested question below to build, review, and preview SQL.</p>
+                </div>
               </div>
             )}
             <div ref={scrollAnchorRef} />
           </div>
-          <div className="sticky bottom-0 shrink-0 border-t border-slate-200/80 bg-white/95 p-2.5 backdrop-blur-xl dark:border-white/10 dark:bg-slate-950/92">
-            <div className="mb-1.5 flex max-w-full gap-1.5 overflow-x-auto pb-1 scrollbar-thin">
+          <div className="sticky bottom-0 shrink-0 border-t border-slate-200/80 bg-white/95 p-3 backdrop-blur-xl dark:border-white/10 dark:bg-slate-950/92">
+            <div className="mb-2 flex max-w-full gap-1.5 overflow-x-auto pb-1 scrollbar-thin">
               {suggestions.map((item) => (
-                <Button key={item} variant="outline" className="h-7 shrink-0 px-2.5 text-xs" onClick={() => submit(item)} disabled={mutation.isPending}>
-                  <Sparkles className="h-3 w-3" />
+                <Button key={item} variant="outline" className="h-7 shrink-0 rounded-full px-3 text-xs font-medium" onClick={() => submit(item)} disabled={mutation.isPending}>
+                  <Sparkles className="h-3 w-3 text-cyan-500" />
                   {item}
                 </Button>
               ))}
             </div>
             <div className="relative">
               <Textarea
-                className="max-h-40 min-h-[92px] resize-y break-words p-3 pr-9 text-sm leading-5"
+                className="max-h-40 min-h-[88px] resize-y rounded-xl break-words p-3 pr-9 text-sm leading-5"
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 onKeyDown={(event) => {
@@ -412,14 +462,14 @@ export function CopilotChat() {
                 <button
                   type="button"
                   onClick={() => setQuery("")}
-                  aria-label="Clear prompt"
-                  className="absolute right-2.5 top-2.5 rounded p-1 text-slate-400 hover:bg-slate-200/70 hover:text-slate-800 dark:hover:bg-white/10 dark:hover:text-white"
+                  aria-label="Clear question"
+                  className="absolute right-2.5 top-2.5 rounded-md p-1 text-slate-400 hover:bg-slate-200/70 hover:text-slate-800 dark:hover:bg-white/10 dark:hover:text-white"
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>
               ) : null}
             </div>
-            <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-xs text-slate-500">
                 {voice.isListening ? "Voice stays on until you stop it. Completed speech sends automatically." : "Enter to generate · Shift+Enter for newline"}
               </div>
@@ -429,7 +479,7 @@ export function CopilotChat() {
                   id="copilot-language"
                   value={language}
                   onChange={(event) => setLanguage(event.target.value as SqlLanguage)}
-                  className="h-10 max-w-36 rounded-md border border-slate-300 bg-white px-2.5 text-xs font-medium text-slate-800 outline-none transition focus:border-cyan-400 focus:ring-2 focus:ring-cyan-300/30 dark:border-white/15 dark:bg-slate-950 dark:text-slate-100"
+                  className="h-10 max-w-36 rounded-xl border border-slate-300 bg-white px-2.5 text-xs font-medium text-slate-800 outline-none transition focus:border-cyan-400 focus:ring-2 focus:ring-cyan-300/30 dark:border-white/15 dark:bg-slate-950 dark:text-slate-100"
                   aria-label="SQL language"
                 >
                   {SQL_LANGUAGES.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
@@ -496,13 +546,24 @@ function Message({
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex gap-2">
-      <div className={tone === "user" ? "mt-1 text-indigo-600 dark:text-indigo-200" : "mt-1 text-cyan-600 dark:text-cyan-200"}>{icon}</div>
+    <div className="flex items-start gap-2.5">
       <div
         className={cn(
-          "min-w-0 flex-1 overflow-hidden break-words rounded-lg border p-3 text-sm transition",
-          "border-slate-200/80 bg-slate-50/80 text-slate-900 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-100",
-          active && "ring-1 ring-cyan-400/50 border-cyan-400/40"
+          "mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg shadow-sm",
+          tone === "user"
+            ? "bg-gradient-to-br from-indigo-400 to-violet-500 text-white"
+            : "bg-gradient-to-br from-cyan-400 to-sky-500 text-slate-950"
+        )}
+      >
+        {icon}
+      </div>
+      <div
+        className={cn(
+          "min-w-0 flex-1 overflow-hidden break-words rounded-2xl border p-3.5 text-sm transition-all",
+          tone === "user"
+            ? "border-indigo-300/30 bg-gradient-to-r from-indigo-500/[0.08] to-cyan-500/[0.06] font-medium text-slate-950 dark:border-indigo-300/20 dark:from-indigo-500/12 dark:to-cyan-500/8 dark:text-white"
+            : "border-slate-200/85 bg-white/85 text-slate-900 shadow-sm dark:border-white/10 dark:bg-white/[0.035] dark:text-slate-100",
+          active && "border-cyan-400/60 ring-1 ring-cyan-400/40 shadow-[0_0_24px_rgba(34,211,238,0.12)]"
         )}
       >
         {children}
@@ -515,30 +576,58 @@ const SQL_KEYWORDS = new Set([
   "SELECT", "FROM", "JOIN", "LEFT", "RIGHT", "INNER", "OUTER", "ON", "WHERE", "GROUP", "BY",
   "ORDER", "HAVING", "LIMIT", "AS", "AND", "OR", "CASE", "WHEN", "THEN", "ELSE", "END",
   "SUM", "COUNT", "AVG", "MIN", "MAX", "DATE_TRUNC", "OVER", "PARTITION", "DESC", "ASC",
-  "DECLARE", "CURSOR", "IS", "BEGIN", "LOOP", "NULL"
+  "DECLARE", "CURSOR", "IS", "BEGIN", "LOOP", "NULL", "IN", "LOWER", "INTERVAL", "CURRENT_DATE"
 ]);
 
 const SQL_TOKEN_PATTERN = /(--[^\n]*|'(?:''|[^'])*'|\b[A-Z_]+\b|\b\d+(?:\.\d+)?\b)/gi;
 
-function SqlBlock({ sql }: { sql: string }) {
+function SqlBlock({
+  sql,
+  label,
+  copied,
+  onCopy
+}: {
+  sql: string;
+  label: string;
+  copied: boolean;
+  onCopy: () => void;
+}) {
   const parts = sql.split(SQL_TOKEN_PATTERN).filter((part) => part.length > 0);
+  const lineCount = sql.trim().split("\n").length;
   return (
-    <pre className="min-h-32 max-h-[36dvh] overflow-auto rounded-md bg-slate-950/70 p-3 font-mono text-sm leading-6 text-cyan-50 sm:min-h-40 xl:min-h-48 xl:max-h-[56dvh] scrollbar-thin">
-      <code className="whitespace-pre-wrap break-words">
-        {parts.map((part, index) => {
-          const upper = part.toUpperCase();
-          const className = SQL_KEYWORDS.has(upper)
-            ? "text-indigo-200"
-            : part.startsWith("--")
-              ? "text-slate-500"
-              : part.startsWith("'")
-                ? "text-emerald-200"
-                : /^\d/.test(part)
-                  ? "text-amber-200"
-                  : undefined;
-          return className ? <span key={`${part}-${index}`} className={className}>{part}</span> : part;
-        })}
-      </code>
-    </pre>
+    <div className="overflow-hidden rounded-xl border border-slate-800/80 bg-[#0b1222] shadow-inner dark:border-white/10">
+      <div className="flex items-center justify-between gap-2 border-b border-white/10 bg-slate-900/90 px-3 py-1.5 text-[11px] text-slate-300">
+        <span className="inline-flex items-center gap-1.5 font-medium">
+          <Code2 className="h-3.5 w-3.5 text-cyan-300" />
+          {label}
+          <span className="text-slate-500">· {lineCount} {lineCount === 1 ? "line" : "lines"}</span>
+        </span>
+        <button
+          type="button"
+          onClick={onCopy}
+          className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] text-slate-300 transition hover:bg-white/10 hover:text-white"
+        >
+          {copied ? <Check className="h-3 w-3 text-emerald-300" /> : <Copy className="h-3 w-3" />}
+          {copied ? "Copied" : "Copy"}
+        </button>
+      </div>
+      <pre className="min-h-20 max-h-[38dvh] overflow-auto p-3.5 font-mono text-[13px] leading-6 text-cyan-50 xl:max-h-[52dvh] scrollbar-thin">
+        <code className="whitespace-pre-wrap break-words">
+          {parts.map((part, index) => {
+            const upper = part.toUpperCase();
+            const className = SQL_KEYWORDS.has(upper)
+              ? "font-semibold text-sky-300"
+              : part.startsWith("--")
+                ? "text-slate-500"
+                : part.startsWith("'")
+                  ? "text-emerald-300"
+                  : /^\d/.test(part)
+                    ? "text-amber-300"
+                    : undefined;
+            return className ? <span key={`${part}-${index}`} className={className}>{part}</span> : part;
+          })}
+        </code>
+      </pre>
+    </div>
   );
 }
