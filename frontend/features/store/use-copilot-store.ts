@@ -6,6 +6,12 @@ import type { CopilotResponse } from "@/features/api/types";
 
 type ThemeMode = "dark" | "light";
 
+export type PinnedQuery = {
+  query: string;
+  sql: string;
+  confidence: number;
+};
+
 export type WorkspacePreferences = {
   confidenceThreshold: number;
   validationStrictness: "low" | "medium" | "high";
@@ -38,6 +44,7 @@ type CopilotState = {
   commandPaletteOpen: boolean;
   theme: ThemeMode;
   history: CopilotResponse[];
+  pinnedQueries: PinnedQuery[];
   activeResponse?: CopilotResponse;
   preferences: WorkspacePreferences;
   notificationsLastReadAt: number;
@@ -49,6 +56,7 @@ type CopilotState = {
   setActiveResponse: (response?: CopilotResponse) => void;
   deleteResponse: (index: number) => void;
   clearHistory: () => void;
+  togglePinQuery: (item: PinnedQuery) => void;
   updatePreferences: (patch: Partial<WorkspacePreferences>) => void;
   resetPreferences: () => void;
   markNotificationsRead: () => void;
@@ -62,6 +70,7 @@ export const useCopilotStore = create<CopilotState>()(
       commandPaletteOpen: false,
       theme: "dark",
       history: [],
+      pinnedQueries: [],
       preferences: defaultWorkspacePreferences,
       notificationsLastReadAt: 0,
       setSidebarCollapsed: (value) => set({ sidebarCollapsed: value }),
@@ -85,6 +94,15 @@ export const useCopilotStore = create<CopilotState>()(
           };
         }),
       clearHistory: () => set({ history: [], activeResponse: undefined }),
+      togglePinQuery: (item) =>
+        set((state) => {
+          const exists = state.pinnedQueries.some((p) => p.query === item.query && p.sql === item.sql);
+          return {
+            pinnedQueries: exists
+              ? state.pinnedQueries.filter((p) => !(p.query === item.query && p.sql === item.sql))
+              : [item, ...state.pinnedQueries].slice(0, 12)
+          };
+        }),
       updatePreferences: (patch) =>
         set((state) => ({
           preferences: { ...state.preferences, ...patch }
@@ -98,6 +116,7 @@ export const useCopilotStore = create<CopilotState>()(
         sidebarCollapsed: state.sidebarCollapsed,
         theme: state.theme,
         history: state.history,
+        pinnedQueries: state.pinnedQueries,
         activeResponse: state.activeResponse,
         preferences: state.preferences,
         notificationsLastReadAt: state.notificationsLastReadAt

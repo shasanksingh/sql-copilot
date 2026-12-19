@@ -57,13 +57,13 @@ export function PageHeader({
   return (
     <section
       className={cn(
-        "relative mb-5 overflow-hidden rounded-2xl border border-slate-200/80 bg-white/85 shadow-[0_12px_36px_rgba(15,23,42,0.06)] backdrop-blur-xl dark:border-white/10 dark:bg-slate-950/55 dark:shadow-[0_16px_48px_rgba(2,6,23,0.35)]",
+        "relative mb-5 overflow-hidden rounded-2xl border border-slate-200/80 bg-white/85 shadow-[0_12px_36px_rgba(15,23,42,0.06)] backdrop-blur-xl dark:border-white/10 dark:bg-slate-950/60 dark:shadow-[0_16px_48px_rgba(2,6,23,0.35)]",
         compact && "mb-3"
       )}
     >
       <div className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-cyan-400 via-sky-400 to-indigo-500 opacity-85" />
-      <div className="pointer-events-none absolute -left-16 -top-16 h-40 w-56 rounded-full bg-cyan-400/10 blur-3xl dark:bg-cyan-400/12" />
-      <div className="pointer-events-none absolute -right-12 -top-16 h-40 w-56 rounded-full bg-indigo-400/10 blur-3xl dark:bg-indigo-400/12" />
+      <div className="pointer-events-none absolute -left-16 -top-16 h-40 w-56 rounded-full bg-cyan-400/10 blur-3xl dark:bg-cyan-400/15" />
+      <div className="pointer-events-none absolute -right-12 -top-16 h-40 w-56 rounded-full bg-indigo-400/10 blur-3xl dark:bg-indigo-400/15" />
       <div
         className={cn(
           "relative flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between",

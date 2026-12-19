@@ -61,7 +61,7 @@ const ranges = [
 
 type RangeKey = typeof ranges[number]["key"];
 type RangeOption = typeof ranges[number];
-type ActivityScope = "all" | "public" | "private";
+type ActivityScope = "all" | "mine" | "public" | "private";
 type DashboardMetric = {
   key: string;
   label: string;
@@ -148,6 +148,15 @@ export default function DashboardPage() {
 
   const isAdmin = user?.role === "admin";
   const effectiveActivityScope: ActivityScope = isAdmin ? activityScope : "public";
+  const scopeLabel = isAdmin
+    ? activityScope === "all"
+      ? "All users (Admin)"
+      : activityScope === "mine"
+        ? "Your activity"
+        : activityScope === "private"
+          ? "Confidential only"
+          : "All public users"
+    : "Your activity";
   const metricsQuery = useQuery({
     queryKey: ["metrics", range, effectiveActivityScope],
     queryFn: () => getMetrics(range, effectiveActivityScope),
@@ -198,7 +207,7 @@ export default function DashboardPage() {
       key: "planner_accuracy",
       label: "Planner Accuracy",
       value: percent(rangeMetrics.plannerAccuracy),
-      helper: `${rangeMetrics.count} evaluated plans`,
+      helper: `${rangeMetrics.count} evaluated ${rangeMetrics.count === 1 ? "plan" : "plans"}`,
       detail: "Average confidence from table selection, joins, filters, aggregations, and plan assembly for the selected range.",
       icon: Braces,
       tone: "cyan",
@@ -368,9 +377,9 @@ export default function DashboardPage() {
         description="Review request quality, confidence, and recent SQL activity."
         meta={(
           <>
-            <Badge tone="cyan">{filteredTrend.length} events</Badge>
+            <Badge tone="cyan">{filteredTrend.length} {filteredTrend.length === 1 ? "event" : "events"}</Badge>
             <Badge tone="emerald">{percent(rangeMetrics.successRate)} success</Badge>
-            {isAdmin ? <Badge tone="indigo">Administrator analytics</Badge> : null}
+            <Badge tone="indigo">{scopeLabel}</Badge>
           </>
         )}
         actions={(
@@ -381,7 +390,7 @@ export default function DashboardPage() {
             </Button>
             <Link
               href="/copilot"
-              className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-slate-200/80 bg-white/70 px-3 text-sm font-medium text-slate-700 transition hover:bg-slate-100/80 hover:text-slate-950 dark:border-white/12 dark:bg-white/[0.03] dark:text-slate-200 dark:hover:bg-white/10 dark:hover:text-white"
+              className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-slate-200/80 bg-white/80 px-3 text-sm font-medium text-slate-700 transition hover:bg-slate-100/80 hover:text-slate-950 dark:border-white/15 dark:bg-slate-900/70 dark:text-slate-200 dark:hover:bg-white/10 dark:hover:text-white"
             >
               <Icon3D icon={FileCode2} tone="emerald" size="xs" />
               Copilot
@@ -417,7 +426,8 @@ export default function DashboardPage() {
             </div>
             <div className="flex flex-wrap items-center gap-2" aria-label="Administrator activity scope">
               {([
-                ["all", "All activity"],
+                ["all", "All users"],
+                ["mine", "My activity"],
                 ["public", "Public"],
                 ["private", "Confidential"]
               ] as const).map(([value, label]) => (
@@ -473,7 +483,7 @@ export default function DashboardPage() {
             isRangeFetching={isRangeFetching}
             onRangeChange={setRange}
           />
-          <AnalyticsChart trend={filteredTrend} />
+          <AnalyticsChart trend={filteredTrend} scopeLabel={scopeLabel} />
         </div>
         <Card className="h-full">
           <CardContent>
@@ -529,7 +539,7 @@ export default function DashboardPage() {
       <div className="mt-3 grid gap-3 xl:grid-cols-2">
         <Card>
           <CardContent>
-            <div className="mb-4 text-sm font-semibold text-white">Request quality</div>
+            <div className="mb-4 text-sm font-semibold text-slate-950 dark:text-white">Request quality</div>
             <div className="grid gap-3 sm:grid-cols-2">
               {telemetryStats.map((item) => (
                 <TelemetryButton key={item.key} metric={item} onOpen={() => setActiveMetricKey(item.key)} />
@@ -540,7 +550,7 @@ export default function DashboardPage() {
         <Card>
           <CardContent>
             <div className="mb-4 flex items-center justify-between gap-3">
-              <div className="text-sm font-semibold text-white">Schema Growth</div>
+              <div className="text-sm font-semibold text-slate-950 dark:text-white">Schema Growth</div>
               <Badge tone="indigo">{metrics?.enterprise_schema?.domains_count ?? 0} domains</Badge>
             </div>
             <div className="grid gap-3 sm:grid-cols-3">
@@ -624,9 +634,9 @@ function RangeFilterBar({
   onRangeChange: (range: RangeKey) => void;
 }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-white/10 bg-white/[0.06] p-3 shadow-glow backdrop-blur-xl dark:bg-slate-950/45">
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200/80 bg-white/80 p-3 shadow-sm backdrop-blur-xl dark:border-white/10 dark:bg-slate-950/60">
       <div className="flex min-w-0 flex-wrap items-center gap-2">
-        <div className="flex h-9 items-center gap-2 rounded-md border border-cyan-300/20 bg-cyan-300/10 px-3 text-xs font-medium text-cyan-100">
+        <div className="flex h-9 items-center gap-2 rounded-md border border-cyan-400/25 bg-cyan-500/10 px-3 text-xs font-medium text-cyan-800 dark:border-cyan-300/20 dark:bg-cyan-300/10 dark:text-cyan-100">
           <CalendarDays className="h-3.5 w-3.5" />
           {selectedRange.helper}
         </div>
@@ -646,7 +656,7 @@ function RangeFilterBar({
         </div>
       </div>
       <Badge tone={isRangeFetching ? "amber" : "cyan"}>
-        {isRangeFetching ? "Updating" : `${eventCount} events`}
+        {isRangeFetching ? "Updating" : `${eventCount} ${eventCount === 1 ? "event" : "events"}`}
       </Badge>
     </div>
   );
@@ -780,8 +790,8 @@ function MetricDetailModal({
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-slate-950/35 backdrop-blur-sm dark:bg-slate-950/78" />
-        <Dialog.Content className="fixed left-1/2 top-1/2 z-50 max-h-[88vh] w-[min(92vw,720px)] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-lg border border-slate-200/80 bg-white/95 text-slate-950 shadow-glow focus:outline-none dark:border-white/10 dark:bg-slate-950/96 dark:text-white">
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-slate-950/40 backdrop-blur-sm dark:bg-slate-950/80" />
+        <Dialog.Content className="fixed left-1/2 top-1/2 z-50 max-h-[88vh] w-[min(92vw,720px)] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-xl border border-slate-200/80 bg-white/95 text-slate-950 shadow-glow focus:outline-none dark:border-white/10 dark:bg-slate-950/95 dark:text-white">
           <div className="flex items-start justify-between gap-4 border-b border-slate-200/80 p-5 dark:border-white/10">
             <div className="flex min-w-0 items-start gap-3">
               <Icon3D icon={MetricIcon} tone={tone} size="lg" />
@@ -835,7 +845,7 @@ function MetricDetailModal({
               {metric?.actionHref ? (
                 <Link
                   href={metric.actionHref}
-                  className="mt-4 inline-flex h-9 items-center justify-center gap-2 rounded-md border border-slate-200/80 bg-white/70 px-3 text-sm font-medium text-slate-700 transition hover:bg-slate-100/80 hover:text-slate-950 dark:border-white/12 dark:bg-white/[0.04] dark:text-slate-200 dark:hover:bg-white/10 dark:hover:text-white"
+                  className="mt-4 inline-flex h-9 items-center justify-center gap-2 rounded-md border border-slate-200/80 bg-white/80 px-3 text-sm font-medium text-slate-700 transition hover:bg-slate-100/80 hover:text-slate-950 dark:border-white/15 dark:bg-white/[0.04] dark:text-slate-200 dark:hover:bg-white/10 dark:hover:text-white"
                 >
                   {metric.actionLabel ?? "Open"}
                   <ArrowUpRight className="h-4 w-4" />
@@ -959,8 +969,8 @@ function RelationshipGraphModal({
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-slate-950/35 backdrop-blur-sm dark:bg-slate-950/78" />
-        <Dialog.Content className="fixed left-1/2 top-1/2 z-50 max-h-[92vh] w-[min(94vw,1100px)] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-lg border border-slate-200/80 bg-white/95 text-slate-950 shadow-glow focus:outline-none dark:border-white/10 dark:bg-slate-950/96 dark:text-white">
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-slate-950/40 backdrop-blur-sm dark:bg-slate-950/80" />
+        <Dialog.Content className="fixed left-1/2 top-1/2 z-50 max-h-[92vh] w-[min(94vw,1100px)] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-xl border border-slate-200/80 bg-white/95 text-slate-950 shadow-glow focus:outline-none dark:border-white/10 dark:bg-slate-950/95 dark:text-white">
           <div className="flex items-start justify-between gap-4 border-b border-slate-200/80 p-5 dark:border-white/10">
             <div className="flex min-w-0 items-start gap-3">
               <Icon3D icon={GitBranch} tone="cyan" size="lg" />
@@ -974,7 +984,7 @@ function RelationshipGraphModal({
             <div className="flex shrink-0 items-center gap-2">
               <Link
                 href="/schema-graph"
-                className="inline-flex h-9 items-center justify-center gap-2 rounded-md border border-slate-200/80 bg-white/70 px-3 text-sm font-medium text-slate-700 transition hover:bg-slate-100/80 hover:text-slate-950 dark:border-white/12 dark:bg-white/[0.04] dark:text-slate-200 dark:hover:bg-white/10 dark:hover:text-white"
+                className="inline-flex h-9 items-center justify-center gap-2 rounded-md border border-slate-200/80 bg-white/80 px-3 text-sm font-medium text-slate-700 transition hover:bg-slate-100/80 hover:text-slate-950 dark:border-white/15 dark:bg-white/[0.04] dark:text-slate-200 dark:hover:bg-white/10 dark:hover:text-white"
               >
                 Full Graph
                 <ArrowUpRight className="h-4 w-4" />

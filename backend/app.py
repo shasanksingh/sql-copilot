@@ -2281,7 +2281,7 @@ def _matched_business_logic_rule(insights: dict | None) -> str:
     return str(business_logic.get("matched_rule") or "")
 
 
-def optimize_with_rl_feedback(query: str, sql: str, insights: dict) -> dict:
+def optimize_with_rl_feedback(query: str, sql: str, insights: dict, user_id: int | None = None) -> dict:
     original_sql = sql
     optimized_sql = sql
     action_name = "keep_current_query"
@@ -2306,6 +2306,7 @@ def optimize_with_rl_feedback(query: str, sql: str, insights: dict) -> dict:
             reward,
             stats.execution_time,
             validation_message,
+            user_id=user_id,
         )
 
         updated_insights = dict(insights)
@@ -2379,6 +2380,7 @@ def optimize_with_rl_feedback(query: str, sql: str, insights: dict) -> dict:
         reward,
         stats.execution_time,
         validation_message,
+        user_id=user_id,
     )
 
     if action_name == "keep_current_query" or original_sql == optimized_sql:
@@ -4038,6 +4040,7 @@ def generate_sql(
     target_language: str = "sql",
     *,
     admin_scope: bool = False,
+    user_id: int | None = None,
 ) -> dict[str, object]:
     intent = classify_query(user_query)
     if intent == "DANGEROUS":
@@ -4086,7 +4089,7 @@ def generate_sql(
 
     normalised = rewrite_query(user_query)
     copilot = get_enterprise_copilot(admin=True) if admin_scope else get_enterprise_copilot()
-    result = copilot.run(normalised or user_query)
+    result = copilot.run(normalised or user_query, user_id=user_id)
     generic_result = None
     if not (admin_scope and private_schema_catalog.enabled and not PRIVATE_SCHEMA_ALLOW_REMOTE_LLM):
         generic_result = _spider_generic_sql_response(user_query, result, max_retries=max_retries)
@@ -5204,11 +5207,13 @@ def sql_api():
         else:
             log_step(f"[request] User query: {query}")
             trace = OBSERVABILITY.begin_query(query, target_language)
+        current_user_id = int(g.current_user["id"])
         result = generate_sql(
             query,
             user_session,
             target_language=target_language,
             admin_scope=admin_scope,
+            user_id=current_user_id,
         )
         uses_private_schema = bool(
             admin_scope
@@ -5220,7 +5225,7 @@ def sql_api():
             and not result.get("insights", {}).get("generic_sql")
             and not uses_private_schema
         ):
-            result = optimize_with_rl_feedback(query, result["sql"], result["insights"])
+            result = optimize_with_rl_feedback(query, result["sql"], result["insights"], user_id=current_user_id)
         if uses_private_schema:
             result.setdefault("insights", {})["schema_scope"] = "confidential-admin-only"
 
@@ -5330,6 +5335,7 @@ def load_agent_telemetry_metrics(
     days: int | None = None,
     *,
     db_path: str | Path | None = None,
+    user_id: int | None = None,
 ) -> dict:
     telemetry_db_path = str(db_path or FEEDBACK_DB_PATH)
     with sqlite3.connect(telemetry_db_path) as conn:
@@ -5372,13 +5378,26 @@ def load_agent_telemetry_metrics(
             column if column in available_columns else f"{default} AS {column}"
             for column, default in {**{column: column for column in base_columns}, **optional_defaults}.items()
         ]
-        rows = conn.execute(
-            f"""
-            SELECT {', '.join(selected)}
-            FROM agent_telemetry
-            ORDER BY timestamp ASC
-            """
-        ).fetchall()
+        if user_id is not None and "user_id" in available_columns:
+            rows = conn.execute(
+                f"""
+                SELECT {', '.join(selected)}
+                FROM agent_telemetry
+                WHERE user_id = ?
+                ORDER BY timestamp ASC
+                """,
+                (int(user_id),),
+            ).fetchall()
+        elif user_id is not None:
+            rows = []
+        else:
+            rows = conn.execute(
+                f"""
+                SELECT {', '.join(selected)}
+                FROM agent_telemetry
+                ORDER BY timestamp ASC
+                """
+            ).fetchall()
     rows = _filter_metrics_by_range(rows, days, lambda row: row["timestamp"])
     if not rows:
         return {
@@ -5455,21 +5474,38 @@ def _load_feedback_metrics_for_path(
     days: int | None = None,
     range_key: str = "all",
     feedback_db_path: str | Path | None = None,
+    user_id: int | None = None,
 ) -> dict:
     active_feedback_db = str(feedback_db_path or FEEDBACK_DB_PATH)
     ensure_feedback_table(active_feedback_db)
     with sqlite3.connect(active_feedback_db) as conn:
-        rows = conn.execute(
-            """
-            SELECT query, generated_sql, reward, execution_time, validation_status, timestamp
-            FROM agent_feedback
-            ORDER BY timestamp ASC
-            """
-        ).fetchall()
+        fb_columns = {
+            row[1] for row in conn.execute("PRAGMA table_info(agent_feedback)").fetchall()
+        }
+        if user_id is not None and "user_id" in fb_columns:
+            rows = conn.execute(
+                """
+                SELECT query, generated_sql, reward, execution_time, validation_status, timestamp
+                FROM agent_feedback
+                WHERE user_id = ?
+                ORDER BY timestamp ASC
+                """,
+                (int(user_id),),
+            ).fetchall()
+        elif user_id is not None:
+            rows = []
+        else:
+            rows = conn.execute(
+                """
+                SELECT query, generated_sql, reward, execution_time, validation_status, timestamp
+                FROM agent_feedback
+                ORDER BY timestamp ASC
+                """
+            ).fetchall()
     rows = _filter_metrics_by_range(rows, days, lambda row: row[5])
 
     if not rows:
-        telemetry = load_agent_telemetry_metrics(days=days, db_path=active_feedback_db)
+        telemetry = load_agent_telemetry_metrics(days=days, db_path=active_feedback_db, user_id=user_id)
         telemetry_trend = list(telemetry.get("trend") or [])
         trend = [
             {
@@ -5512,7 +5548,7 @@ def _load_feedback_metrics_for_path(
             "validator_precision": telemetry["validation_accuracy"],
             "confidence_reliability": telemetry["coverage_score"],
             "agent_telemetry": telemetry,
-            "schema_growth": schema_request_repo.analytics(),
+            "schema_growth": schema_request_repo.analytics(user_id=user_id),
             "enterprise_schema": synthetic_enterprise_engine.generate_catalog()["summary"],
             "llm_provider": LLM_PROVIDER_CLIENT.health_check(deep=False),
             "llm_metrics": llm_metrics,
@@ -5524,7 +5560,7 @@ def _load_feedback_metrics_for_path(
             },
         }
 
-    telemetry = load_agent_telemetry_metrics(days=days, db_path=active_feedback_db)
+    telemetry = load_agent_telemetry_metrics(days=days, db_path=active_feedback_db, user_id=user_id)
     telemetry_trend = list(telemetry.get("trend") or [])
     used_telemetry: set[int] = set()
 
@@ -5611,7 +5647,7 @@ def _load_feedback_metrics_for_path(
         "trend": trend,
         "range": _metrics_range_payload(range_key, days),
         "agent_telemetry": telemetry,
-        "schema_growth": schema_request_repo.analytics(),
+        "schema_growth": schema_request_repo.analytics(user_id=user_id),
         "enterprise_schema": synthetic_enterprise_engine.generate_catalog()["summary"],
         "llm_provider": LLM_PROVIDER_CLIENT.health_check(deep=False),
         "llm_metrics": llm_metrics,
@@ -5697,17 +5733,20 @@ def load_feedback_metrics(
     days: int | None = None,
     range_key: str = "all",
     scope: str = "public",
+    user_id: int | None = None,
 ) -> dict:
-    normalized_scope = scope if scope in {"public", "private", "all"} else "public"
+    normalized_scope = scope if scope in {"public", "private", "all", "mine"} else "public"
     public_metrics = _load_feedback_metrics_for_path(
         days=days,
         range_key=range_key,
         feedback_db_path=FEEDBACK_DB_PATH,
+        user_id=user_id,
     )
-    if normalized_scope == "public":
+    if normalized_scope in {"public", "mine"}:
         return {
             **public_metrics,
-            "access_scope": "public",
+            "access_scope": normalized_scope,
+            "user_scoped": user_id is not None,
             "admin_activity": {
                 "included": False,
                 "public_events": int(public_metrics.get("total") or 0),
@@ -5719,6 +5758,7 @@ def load_feedback_metrics(
         days=days,
         range_key=range_key,
         feedback_db_path=PRIVATE_FEEDBACK_DB_PATH,
+        user_id=user_id,
     )
     public_trend = [
         {**point, "visibility": "public"}
@@ -5780,6 +5820,7 @@ def load_feedback_metrics(
         },
         "llm_metrics": llm_metrics,
         "access_scope": normalized_scope,
+        "user_scoped": user_id is not None,
         "admin_activity": {
             "included": True,
             "public_events": int(public_metrics.get("total") or 0),
@@ -5792,9 +5833,13 @@ def load_feedback_metrics(
 def metrics_api():
     range_key, days = _metrics_range_from_request()
     is_admin = str(g.current_user.get("role") or "") == "admin"
-    requested_scope = str(request.args.get("scope") or ("all" if is_admin else "public")).lower()
-    scope = requested_scope if is_admin and requested_scope in {"public", "private", "all"} else "public"
-    return jsonify(load_feedback_metrics(days=days, range_key=range_key, scope=scope))
+    current_user_id = int(g.current_user["id"])
+    requested_scope = str(request.args.get("scope") or ("all" if is_admin else "mine")).lower()
+    if is_admin and requested_scope in {"public", "private", "all"}:
+        return jsonify(load_feedback_metrics(days=days, range_key=range_key, scope=requested_scope, user_id=None))
+    if is_admin and requested_scope == "mine":
+        return jsonify(load_feedback_metrics(days=days, range_key=range_key, scope="mine", user_id=current_user_id))
+    return jsonify(load_feedback_metrics(days=days, range_key=range_key, scope="public", user_id=current_user_id))
 
 
 @app.get("/dashboard")

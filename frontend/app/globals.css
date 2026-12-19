@@ -228,6 +228,30 @@ body {
 .light pre.bg-slate-950\/80 { background-color: rgba(248, 250, 252, 0.98); border: 1px solid rgba(15, 23, 42, 0.1); }
 
 .react-flow__attribution { display: none; }
+.sql-code-surface {
+  background-color: #0b1222;
+  color: #e0f2fe;
+}
+.sql-code-surface pre,
+.sql-code-surface code {
+  color: #e0f2fe;
+}
+.light .sql-code-surface {
+  background-color: #0f172a;
+  color: #e0f2fe;
+}
+.light .sql-code-surface .sql-code-header {
+  background-color: #111c33;
+  color: #cbd5e1;
+  border-bottom-color: rgba(255, 255, 255, 0.1);
+}
+.light .sql-code-surface .sql-code-header button { color: #cbd5e1; }
+.light .sql-code-surface .sql-code-header button:hover { color: #ffffff; background-color: rgba(255, 255, 255, 0.1); }
+.light .sql-code-surface .sql-code-text { color: #e0f2fe; }
+.light .sql-code-surface .sql-kw { color: #7dd3fc; }
+.light .sql-code-surface .sql-str { color: #6ee7b7; }
+.light .sql-code-surface .sql-num { color: #fcd34d; }
+.light .sql-code-surface .sql-cmt { color: #94a3b8; }
 .react-flow__edge-textbg { fill: rgba(2, 6, 23, 0.9); }
 .react-flow__edge-text { fill: #e2e8f0; font-size: 11px; }
 .light .react-flow__edge-textbg { fill: rgba(255, 255, 255, 0.94); }

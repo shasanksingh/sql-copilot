@@ -60,7 +60,7 @@ export default function SchemaExplorerPage() {
           <option value="all">All domains ({data?.tables.length ?? 0})</option>
           {domains.map((item) => <option key={item} value={item}>{item}</option>)}
         </select>
-        <Link href="/schema-graph" className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-slate-200/80 bg-white/80 px-4 text-sm font-medium text-slate-700 transition hover:bg-slate-100 dark:border-white/12 dark:bg-white/[0.03] dark:text-slate-200 dark:hover:bg-white/10">
+        <Link href="/schema-graph" className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-slate-200/80 bg-white/80 px-4 text-sm font-medium text-slate-700 transition hover:bg-slate-100 dark:border-white/15 dark:bg-white/[0.03] dark:text-slate-200 dark:hover:bg-white/10">
           <Network className="h-4 w-4" />Graph view
         </Link>
       </div>

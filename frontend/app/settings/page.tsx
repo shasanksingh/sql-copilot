@@ -889,7 +889,7 @@ export default function SettingsPage() {
 
 function RuntimeStat({ icon, label, value }: { icon: ReactNode; label: string; value: string }) {
   return (
-    <div className="min-w-0 rounded-md border border-slate-200/80 bg-slate-50/80 p-3 dark:border-white/10 dark:bg-slate-950/45">
+    <div className="min-w-0 rounded-md border border-slate-200/80 bg-slate-50/80 p-3 dark:border-white/10 dark:bg-slate-950/50">
       <div className="mb-2 flex items-center gap-2 text-slate-500 dark:text-slate-400">
         {icon}
         <span className="text-xs font-medium uppercase">{label}</span>
@@ -918,7 +918,7 @@ function ToggleField({
   onCheckedChange: (checked: boolean) => void;
 }) {
   return (
-    <div className="flex h-11 items-center justify-between gap-3 rounded-xl border border-slate-200/80 bg-slate-50/80 px-3 dark:border-white/10 dark:bg-slate-950/45">
+    <div className="flex h-11 items-center justify-between gap-3 rounded-xl border border-slate-200/80 bg-slate-50/80 px-3 dark:border-white/10 dark:bg-slate-950/50">
       <span className="text-sm text-slate-700 dark:text-slate-300">{label}</span>
       <Switch checked={checked} onCheckedChange={onCheckedChange} aria-label={label} />
     </div>

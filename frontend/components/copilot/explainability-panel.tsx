@@ -1,6 +1,18 @@
 "use client";
 
-import { CheckCircle2, CircleAlert, Clock3, Database, Gauge, RefreshCw, ShieldCheck, Sparkles, Workflow } from "lucide-react";
+import {
+  CheckCircle2,
+  CircleAlert,
+  Clock3,
+  Cpu,
+  Database,
+  Gauge,
+  Globe2,
+  RefreshCw,
+  ShieldCheck,
+  Sparkles,
+  Workflow
+} from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
@@ -45,6 +57,20 @@ export function ExplainabilityPanel({ response }: { response?: CopilotResponse }
   const coverageScore = score(insights?.coverage_confidence ?? insights?.confidence_breakdown?.coverage, confidence);
   const tables = insights?.selected_tables?.length ? insights.selected_tables : insights?.tables ?? [];
   const retries = Number(insights?.repair_attempts ?? insights?.attempts ?? 0);
+
+  // LLM usage diagnostics
+  const llmTrace = (insights?.llm_trace ?? {}) as Record<string, unknown>;
+  const llmActive = Boolean(llmTrace.active);
+  const fallbackUsed = Boolean(insights?.fallback_used ?? llmTrace.fallback_used);
+  const llmActuallyUsed = llmActive && !fallbackUsed;
+  const llmProvider = String(insights?.llm_provider || llmTrace.provider || "local");
+  const llmModel = String(insights?.llm_model || llmTrace.model || "deterministic");
+  const fallbackReason = insights?.fallback_reason || (typeof llmTrace.fallback_reason === "string" ? llmTrace.fallback_reason : "");
+
+  // Spider web dataset reference examples
+  const spiderExamples = Array.isArray(insights?.spider_examples) ? insights.spider_examples : [];
+  const spiderUsed = spiderExamples.length > 0 || Boolean(insights?.generic_mode?.toLowerCase().includes("spider"));
+
   const intentEvent = traceEvent(insights, ["intent_detection", "business_logic_lookup", "enterprise_schema_gate"]);
   const entityEvent = traceEvent(insights, ["entity_extraction", "semantic_resolution"]);
   const linkingEvent = traceEvent(insights, ["schema_linking", "schema_retrieval_calls", "spider_retrieval"]);
@@ -67,7 +93,7 @@ export function ExplainabilityPanel({ response }: { response?: CopilotResponse }
   return (
     <Card className="relative flex h-full min-h-0 flex-col overflow-hidden">
       <div className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-cyan-400 via-sky-400 to-indigo-500" />
-      <CardHeader className="shrink-0 border-b border-slate-200/80 pb-4 dark:border-white/10">
+      <CardHeader className="shrink-0 border-b border-slate-200/80 pb-3.5 dark:border-white/10">
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-400 to-indigo-500 text-slate-950 shadow-[0_8px_20px_rgba(34,211,238,0.28)]">
@@ -76,7 +102,7 @@ export function ExplainabilityPanel({ response }: { response?: CopilotResponse }
             <div className="min-w-0">
               <CardTitle className="text-base">Query review</CardTitle>
               <p className="mt-0.5 text-xs leading-5 text-slate-500 dark:text-slate-400">
-                {isMetadata ? "Overview of the schema details returned." : "Checks, scores, and steps behind this query."}
+                {isMetadata ? "Overview of the schema details returned." : "Checks, engine usage, and reference trace."}
               </p>
             </div>
           </div>
@@ -86,9 +112,9 @@ export function ExplainabilityPanel({ response }: { response?: CopilotResponse }
         </div>
       </CardHeader>
 
-      <CardContent className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-y-auto p-4 touch-pan-y scrollbar-thin">
+      <CardContent className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-y-auto p-4 touch-pan-y scrollbar-thin">
         {isMetadata ? (
-          <section className="rounded-2xl border border-cyan-300/25 bg-gradient-to-br from-cyan-500/12 to-indigo-500/10 p-4">
+          <section className="rounded-2xl border border-cyan-300/25 bg-gradient-to-br from-cyan-500/15 to-indigo-500/10 p-4">
             <div className="text-[10px] font-semibold uppercase tracking-[0.16em] text-cyan-700 dark:text-cyan-300">Response type</div>
             <div className="mt-1 text-lg font-semibold text-slate-950 dark:text-white">Schema catalog</div>
             <p className="mt-1 text-xs leading-5 text-slate-600 dark:text-slate-400">Lists registered data sources. No confidence score applies.</p>
@@ -113,10 +139,84 @@ export function ExplainabilityPanel({ response }: { response?: CopilotResponse }
 
         <section>
           <SectionLabel>Review scorecard</SectionLabel>
-          <div className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-3">
+          <div className="grid grid-cols-3 gap-2">
             <ScoreCard icon={<Sparkles className="h-3.5 w-3.5 text-cyan-600 dark:text-cyan-300" />} label="Planning" value={plannerScore} tone="cyan" />
             <ScoreCard icon={<ShieldCheck className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-300" />} label="Validation" value={validationScore} tone="emerald" />
             <ScoreCard icon={<Database className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-300" />} label="Data fit" value={coverageScore} tone="indigo" />
+          </div>
+        </section>
+
+        <section>
+          <SectionLabel>Execution source &amp; evidence</SectionLabel>
+          <div className="space-y-2.5">
+            <div className="rounded-xl border border-slate-200/80 bg-slate-50/80 p-3 dark:border-white/10 dark:bg-slate-900/60">
+              <div className="flex items-center justify-between gap-2">
+                <span className="flex items-center gap-1.5 text-xs font-semibold text-slate-900 dark:text-white">
+                  <Cpu className="h-3.5 w-3.5 text-cyan-600 dark:text-cyan-300" />
+                  LLM used?
+                </span>
+                <Badge tone={llmActuallyUsed ? "emerald" : fallbackUsed ? "amber" : "slate"} className="h-6">
+                  {llmActuallyUsed ? "Yes — Assisted" : fallbackUsed ? "Fallback used" : "No — Local planner"}
+                </Badge>
+              </div>
+              <div className="mt-2 grid grid-cols-2 gap-2 text-[11px] text-slate-600 dark:text-slate-400">
+                <div>
+                  <span className="text-slate-400 dark:text-slate-500">Provider</span>
+                  <div className="truncate font-medium text-slate-900 dark:text-slate-200">{llmProvider}</div>
+                </div>
+                <div>
+                  <span className="text-slate-400 dark:text-slate-500">Engine</span>
+                  <div className="truncate font-medium text-slate-900 dark:text-slate-200" title={llmModel}>{llmModel}</div>
+                </div>
+              </div>
+              {fallbackReason ? (
+                <div className="mt-2 rounded-lg border border-amber-300/30 bg-amber-500/10 px-2.5 py-1.5 text-[11px] leading-4 text-amber-800 dark:text-amber-100">
+                  {fallbackReason}
+                </div>
+              ) : null}
+            </div>
+
+            <div className="rounded-xl border border-slate-200/80 bg-slate-50/80 p-3 dark:border-white/10 dark:bg-slate-900/60">
+              <div className="flex items-center justify-between gap-2">
+                <span className="flex items-center gap-1.5 text-xs font-semibold text-slate-900 dark:text-white">
+                  <Globe2 className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-300" />
+                  Spider web examples
+                </span>
+                <Badge tone={spiderUsed ? "cyan" : "slate"} className="h-6">
+                  {spiderUsed ? `Used (${spiderExamples.length})` : "Not used"}
+                </Badge>
+              </div>
+              {spiderExamples.length > 0 ? (
+                <div className="mt-2 space-y-2">
+                  {spiderExamples.slice(0, 3).map((example, idx) => {
+                    const exQuery = String(example.question ?? example.query ?? `Example ${idx + 1}`);
+                    const exSql = String(example.sql ?? example.query_sql ?? "");
+                    const exScore = Number(example.score);
+                    return (
+                      <div key={idx} className="rounded-lg border border-cyan-400/20 bg-white/80 p-2 text-[11px] dark:bg-slate-950/70">
+                        <div className="flex items-start justify-between gap-2">
+                          <span className="font-medium text-slate-900 dark:text-slate-100">{exQuery}</span>
+                          {Number.isFinite(exScore) && exScore > 0 ? (
+                            <span className="shrink-0 rounded bg-cyan-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-cyan-800 dark:text-cyan-200">
+                              {Math.round(exScore <= 1 ? exScore * 100 : exScore)}%
+                            </span>
+                          ) : null}
+                        </div>
+                        {exSql ? (
+                          <pre className="mt-1.5 overflow-x-auto rounded bg-slate-900 p-1.5 font-mono text-[10px] text-cyan-100 scrollbar-thin">
+                            {exSql}
+                          </pre>
+                        ) : null}
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <p className="mt-1.5 text-[11px] leading-4 text-slate-500 dark:text-slate-400">
+                  Not needed — this SQL was built directly from your registered schema without external Spider dataset examples.
+                </p>
+              )}
+            </div>
           </div>
         </section>
 
@@ -194,14 +294,12 @@ function ScoreCard({
         ? "bg-gradient-to-r from-indigo-400 to-violet-500"
         : "bg-gradient-to-r from-cyan-400 to-sky-500";
   return (
-    <div className="min-w-0 rounded-xl border border-slate-200/80 bg-slate-50/75 p-2.5 dark:border-white/10 dark:bg-white/[0.035]">
-      <div className="flex min-w-0 items-center justify-between gap-1.5 text-slate-600 dark:text-slate-400">
-        <span className="flex min-w-0 items-center gap-1 text-[11px] font-medium">
-          <span className="shrink-0">{icon}</span>
-          <span className="truncate">{label}</span>
-        </span>
-        <span className="shrink-0 text-xs font-bold tabular-nums text-slate-900 dark:text-white">{value}%</span>
+    <div className="min-w-0 rounded-xl border border-slate-200/80 bg-slate-50/80 p-2.5 dark:border-white/10 dark:bg-slate-900/60">
+      <div className="flex items-center justify-between gap-1">
+        <span className="shrink-0">{icon}</span>
+        <span className="text-xs font-bold tabular-nums text-slate-950 dark:text-white">{value}%</span>
       </div>
+      <div className="mt-1 text-[11px] font-medium leading-tight text-slate-600 dark:text-slate-300">{label}</div>
       <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-200/90 dark:bg-white/10">
         <div className={cn("h-full rounded-full transition-[width] duration-500", barColor)} style={{ width: `${Math.max(0, Math.min(100, value))}%` }} />
       </div>
@@ -211,7 +309,7 @@ function ScoreCard({
 
 function Detail({ label, value, icon }: { label: string; value: string; icon?: React.ReactNode }) {
   return (
-    <div className="min-w-0 rounded-xl border border-slate-200/80 bg-slate-50/75 p-3 dark:border-white/10 dark:bg-white/[0.035]">
+    <div className="min-w-0 rounded-xl border border-slate-200/80 bg-slate-50/80 p-3 dark:border-white/10 dark:bg-slate-900/60">
       <div className="text-[10px] font-medium uppercase tracking-[0.1em] text-slate-500">{label}</div>
       <div className="mt-1 flex items-center gap-1.5 truncate text-xs font-semibold text-slate-950 dark:text-white">
         {icon}

@@ -197,7 +197,8 @@ export type MetricsResponse = {
     clarification_rate: number;
     fallback_rate: number;
   };
-  access_scope?: "public" | "private" | "all";
+  access_scope?: "public" | "private" | "all" | "mine";
+  user_scoped?: boolean;
   admin_activity?: {
     included: boolean;
     public_events: number;

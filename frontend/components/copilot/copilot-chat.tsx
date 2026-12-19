@@ -3,13 +3,16 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "framer-motion";
 import {
+  Bookmark,
   Bot,
   Braces,
   Check,
   Clock,
   Code2,
   Copy,
+  Database,
   Download,
+  GitBranch,
   Mic,
   PlayCircle,
   Search,
@@ -17,6 +20,7 @@ import {
   Sparkles,
   Square,
   Trash2,
+  TrendingUp,
   UserRound,
   Wrench,
   X,
@@ -46,6 +50,27 @@ const fallbackPrompts = [
   "Headcount by department",
   "Open work assigned to employees",
   "Delivery hours by project this month"
+];
+
+const starterCategories = [
+  {
+    title: "Quick listings",
+    icon: Database,
+    tone: "from-cyan-500/15 to-sky-500/10 border-cyan-400/25",
+    prompts: ["List Clients", "Show all employees", "List associate assignments"]
+  },
+  {
+    title: "Totals & trends",
+    icon: TrendingUp,
+    tone: "from-emerald-500/15 to-teal-500/10 border-emerald-400/25",
+    prompts: ["Headcount by department", "Invoice amount by month", "Show project budget by client tier"]
+  },
+  {
+    title: "Joins & operations",
+    icon: GitBranch,
+    tone: "from-indigo-500/15 to-violet-500/10 border-indigo-400/25",
+    prompts: ["Active associate assignments by project", "Customers with unpaid invoices", "Open work assigned to employees"]
+  }
 ];
 
 function isSqlAnswer(response: CopilotResponse) {
@@ -120,11 +145,15 @@ export function CopilotChat() {
   const [query, setQuery] = useState("");
   const [pendingQuery, setPendingQuery] = useState("");
   const [historyFilter, setHistoryFilter] = useState("");
+  const [showPinnedOnly, setShowPinnedOnly] = useState(false);
   const [language, setLanguage] = useState<SqlLanguage>("sql");
   const [mobileReview, setMobileReview] = useState<CopilotResponse | null>(null);
   const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
   const scrollAnchorRef = useRef<HTMLDivElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
   const history = useCopilotStore((state) => state.history);
+  const pinnedQueries = useCopilotStore((state) => state.pinnedQueries ?? []);
+  const togglePinQuery = useCopilotStore((state) => state.togglePinQuery);
   const activeResponse = useCopilotStore((state) => state.activeResponse);
   const addResponse = useCopilotStore((state) => state.addResponse);
   const setActiveResponse = useCopilotStore((state) => state.setActiveResponse);
@@ -141,11 +170,23 @@ export function CopilotChat() {
     }
   }, []);
 
+  useEffect(() => {
+    const onShortcut = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key === "/") {
+        event.preventDefault();
+        textareaRef.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", onShortcut);
+    return () => window.removeEventListener("keydown", onShortcut);
+  }, []);
+
   const schemaQuery = useQuery({
     queryKey: ["schema-catalog", "copilot-prompts"],
     queryFn: getSchemaCatalog,
     staleTime: 60_000
   });
+
   const filteredHistory = useMemo(() => {
     const term = historyFilter.trim().toLowerCase();
     return history
@@ -157,6 +198,13 @@ export function CopilotChat() {
           .includes(term);
       });
   }, [history, historyFilter]);
+
+  const avgConfidence = useMemo(() => {
+    const sqlItems = history.filter((item) => isSqlAnswer(item) && Number.isFinite(item.insights.confidence));
+    if (!sqlItems.length) return 0;
+    return Math.round(sqlItems.reduce((sum, item) => sum + item.insights.confidence, 0) / sqlItems.length);
+  }, [history]);
+
   const suggestions = useMemo(() => {
     const schemaTables = schemaQuery.data?.tables ?? [];
     const tableMap = new Map(schemaTables.map((table) => [table.name, table]));
@@ -189,6 +237,7 @@ export function CopilotChat() {
     onSuccess: (response) => {
       addResponse(response);
       setPendingQuery("");
+      setShowPinnedOnly(false);
       pushToast({
         title: response.insights.valid ? "SQL generated" : "Clarification needed",
         description: response.insights.valid ? `Confidence ${response.insights.confidence}%` : response.message,
@@ -220,8 +269,10 @@ export function CopilotChat() {
   });
 
   useEffect(() => {
-    scrollAnchorRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-  }, [history, mutation.isPending]);
+    if (!showPinnedOnly) {
+      scrollAnchorRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+    }
+  }, [history, mutation.isPending, showPinnedOnly]);
 
   const copySql = async (sql: string, index: number) => {
     await navigator.clipboard.writeText(sql);
@@ -250,20 +301,21 @@ export function CopilotChat() {
   };
 
   return (
-    <div className={activeResponse ? "grid min-w-0 gap-3 xl:h-[calc(100dvh-10.75rem)] xl:grid-cols-[minmax(0,1fr)_380px] 2xl:grid-cols-[minmax(0,1fr)_410px]" : "grid min-w-0 gap-3 xl:h-[calc(100dvh-10.75rem)]"}>
+    <div className={activeResponse ? "grid min-w-0 gap-3 xl:h-[calc(100dvh-10.75rem)] xl:grid-cols-[minmax(0,1fr)_395px] 2xl:grid-cols-[minmax(0,1fr)_420px]" : "grid min-w-0 gap-3 xl:h-[calc(100dvh-10.75rem)]"}>
       <Card className="relative flex min-h-0 min-w-0 flex-col overflow-visible xl:h-full xl:overflow-hidden">
-        <div className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-cyan-400 via-sky-400 to-indigo-500 opacity-85" />
-        <CardHeader className="flex shrink-0 flex-col gap-2 px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:px-4">
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-cyan-400 via-sky-400 to-indigo-500 opacity-90" />
+        <CardHeader className="flex shrink-0 flex-col gap-2.5 px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:px-4">
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-cyan-400 to-indigo-500 text-slate-950 shadow-sm">
               <Bot className="h-4 w-4" />
             </span>
             <CardTitle>Conversation</CardTitle>
-            {history.length ? <Badge tone="cyan">{history.length}</Badge> : null}
+            {history.length ? <Badge tone="cyan" className="h-6">{history.length}</Badge> : null}
+            {avgConfidence > 0 ? <Badge tone="emerald" className="hidden h-6 sm:inline-flex">{avgConfidence}% avg</Badge> : null}
           </div>
           <div className="flex min-w-0 flex-1 items-center gap-2 sm:max-w-md">
             <div className="relative min-w-0 flex-1">
-              <Search className="pointer-events-none absolute left-3 top-2 h-4 w-4 text-slate-500" />
+              <Search className="pointer-events-none absolute left-3 top-2 h-4 w-4 text-slate-400" />
               <Input
                 className="h-8 rounded-lg pl-9 text-xs"
                 value={historyFilter}
@@ -272,171 +324,247 @@ export function CopilotChat() {
                 aria-label="Search chats"
               />
             </div>
-            <Button title="Download reviewed SQL" aria-label="Download reviewed SQL" variant="outline" className="h-8 w-8 rounded-lg px-0" onClick={exportHistory} disabled={!history.some((item) => isSqlAnswer(item) && item.insights.valid && !item.insights.generic_sql)}>
-              <Download className="h-4 w-4" />
+            <Button
+              title={showPinnedOnly ? "Show all chats" : "Show saved bookmarks"}
+              aria-label="Toggle saved bookmarks"
+              aria-pressed={showPinnedOnly}
+              variant={showPinnedOnly ? "primary" : "outline"}
+              className="h-8 shrink-0 rounded-lg px-2.5 text-xs"
+              onClick={() => setShowPinnedOnly((prev) => !prev)}
+            >
+              <Bookmark className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">{pinnedQueries.length || ""}</span>
             </Button>
-            <Button title="Clear chat history" aria-label="Clear chat history" variant="outline" className="h-8 w-8 rounded-lg px-0" onClick={clearHistory} disabled={!history.length}>
-              <Trash2 className="h-4 w-4" />
+            <Button title="Download reviewed SQL" aria-label="Download reviewed SQL" variant="outline" className="h-8 w-8 shrink-0 rounded-lg px-0" onClick={exportHistory} disabled={!history.some((item) => isSqlAnswer(item) && item.insights.valid && !item.insights.generic_sql)}>
+              <Download className="h-3.5 w-3.5" />
+            </Button>
+            <Button title="Clear chat history" aria-label="Clear chat history" variant="outline" className="h-8 w-8 shrink-0 rounded-lg px-0" onClick={clearHistory} disabled={!history.length}>
+              <Trash2 className="h-3.5 w-3.5" />
             </Button>
           </div>
         </CardHeader>
+
         <CardContent className="flex min-h-0 flex-1 flex-col p-0">
           <div className="min-h-[240px] max-h-[52dvh] flex-none space-y-4 overflow-y-auto overscroll-y-auto px-3 py-3.5 touch-pan-y sm:px-4 xl:min-h-0 xl:max-h-none xl:flex-1 xl:overscroll-contain scrollbar-thin">
-            <AnimatePresence>
-              {filteredHistory.map(({ item, index }) => {
-                const isActive = activeResponse === item || (activeResponse?.query === item.query && activeResponse?.sql === item.sql);
-                const sqlReady = isSqlAnswer(item);
-                const langLabel = SQL_LANGUAGES.find((option) => option.value === item.insights.target_language)?.label ?? "SQL";
-                const clarificationOptions = item.insights.clarification_options ?? [];
-                return (
-                  <motion.div key={`${index}-${item.query}-${item.insights.confidence}`} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="space-y-2.5">
-                    <Message icon={<UserRound className="h-3.5 w-3.5" />} tone="user">{item.query}</Message>
-                    <Message icon={<Bot className="h-3.5 w-3.5" />} tone="assistant" active={isActive}>
-                      <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex flex-wrap gap-1.5">
-                          <Badge tone={item.insights.generic_sql ? "amber" : item.insights.valid ? "emerald" : "amber"}>
-                            {item.insights.generic_sql ? "Draft SQL" : sqlReady ? (item.insights.valid ? "Reviewed SQL" : "Needs review") : "Schema reference"}
-                          </Badge>
-                          {sqlReady ? <Badge tone="indigo">{item.insights.generic_sql ? `${item.insights.confidence}% draft confidence` : `${item.insights.confidence}% confidence`}</Badge> : <Badge tone="slate">No SQL generated</Badge>}
-                          {item.insights.target_language && item.insights.target_language !== "sql" ? <Badge tone="cyan">{langLabel}</Badge> : null}
-                          {item.insights.cache_hit ? <Badge tone="cyan">Saved answer</Badge> : null}
-                          {(item.insights.repair_attempts ?? 0) > 0 ? <Badge tone="amber">{item.insights.repair_attempts} refinement{item.insights.repair_attempts === 1 ? "" : "s"}</Badge> : null}
-                        </div>
-                        <div className="flex items-center gap-1">
-                          <Button variant={isActive ? "subtle" : "ghost"} className="h-7 rounded-lg px-2 text-xs" onClick={() => setActiveResponse(item)} aria-label="Open decision trail" title="Inspect query review">
-                            <Sparkles className="h-3.5 w-3.5" />
-                            <span className="hidden sm:inline">Review</span>
+            {showPinnedOnly ? (
+              <div className="space-y-3">
+                {pinnedQueries.length ? (
+                  pinnedQueries.map((pin, idx) => (
+                    <div key={`${pin.query}-${idx}`} className="rounded-2xl border border-cyan-400/25 bg-gradient-to-br from-cyan-500/10 to-indigo-500/5 p-3.5">
+                      <div className="mb-2 flex items-center justify-between gap-2">
+                        <div className="min-w-0 truncate text-sm font-semibold text-slate-950 dark:text-white">{pin.query}</div>
+                        <div className="flex items-center gap-1.5">
+                          <Badge tone="emerald" className="h-6">{pin.confidence}%</Badge>
+                          <Button variant="subtle" className="h-7 rounded-lg px-2 text-xs" onClick={() => submit(pin.query)}>
+                            Re-run
                           </Button>
-                          <Button variant="ghost" className="h-7 w-7 rounded-lg px-0" onClick={() => void copySql(item.sql, index)} aria-label="Copy SQL" title="Copy SQL">
-                            {copiedIndex === index ? <Check className="h-3.5 w-3.5 text-emerald-500 dark:text-emerald-300" /> : <Copy className="h-3.5 w-3.5" />}
-                          </Button>
-                          <Button variant="ghost" className="h-7 w-7 rounded-lg px-0" onClick={() => deleteResponse(index)} aria-label="Delete chat" title="Delete chat">
-                            <Trash2 className="h-3.5 w-3.5" />
+                          <Button variant="ghost" className="h-7 w-7 rounded-lg px-0" onClick={() => togglePinQuery(pin)} aria-label="Remove bookmark">
+                            <X className="h-3.5 w-3.5" />
                           </Button>
                         </div>
                       </div>
-                      <div className="mb-2 flex items-center justify-between gap-2 rounded-xl border border-cyan-300/25 bg-gradient-to-r from-cyan-500/10 to-indigo-500/10 p-2 xl:hidden">
-                        <div className="min-w-0">
-                          <div className="text-xs font-semibold text-cyan-800 dark:text-cyan-100">Review this answer</div>
-                          <div className="text-[11px] text-slate-500 dark:text-slate-400">Scores, checks, and steps</div>
-                        </div>
-                        <Button variant="outline" className="h-8 shrink-0 rounded-lg px-2.5 text-xs" onClick={() => setMobileReview(item)}>
-                          <Sparkles className="h-3.5 w-3.5" />
-                          View review
-                        </Button>
-                      </div>
-                      <SqlBlock
-                        sql={item.sql}
-                        label={sqlReady ? langLabel : "Details"}
-                        copied={copiedIndex === index}
-                        onCopy={() => void copySql(item.sql, index)}
-                      />
-                      {sqlReady ? (
-                        <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-                          <Button
-                            variant="subtle"
-                            className="h-7 rounded-lg px-2.5 text-xs"
-                            onClick={() => {
-                              setActiveResponse(item);
-                              router.push("/execution");
-                            }}
-                          >
-                            <PlayCircle className="h-3.5 w-3.5" />
-                            Run preview
-                          </Button>
-                          <Button
-                            variant="outline"
-                            className="h-7 rounded-lg px-2.5 text-xs"
-                            onClick={() => {
-                              setActiveResponse(item);
-                              router.push("/planner");
-                            }}
-                          >
-                            <Braces className="h-3.5 w-3.5" />
-                            Inspect plan
-                          </Button>
-                          <Button
-                            variant="outline"
-                            className="h-7 rounded-lg px-2.5 text-xs"
-                            onClick={() => {
-                              setActiveResponse(item);
-                              router.push("/optimizer");
-                            }}
-                          >
-                            <Zap className="h-3.5 w-3.5" />
-                            Optimizer
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            className="h-7 rounded-lg px-2.5 text-xs"
-                            onClick={() => {
-                              setActiveResponse(item);
-                              router.push(`/sql-repair?sql=${encodeURIComponent(item.sql)}`);
-                            }}
-                          >
-                            <Wrench className="h-3.5 w-3.5" />
-                            Repair
-                          </Button>
-                        </div>
-                      ) : null}
-                      {clarificationOptions.length ? (
-                        <div className="mt-2.5 rounded-xl border border-amber-300/30 bg-amber-500/10 p-2.5">
-                          <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-amber-800 dark:text-amber-200">
-                            Clarification options
-                          </div>
-                          <div className="flex flex-wrap gap-1.5">
-                            {clarificationOptions.map((option) => (
-                              <Button
-                                key={option}
-                                variant="outline"
-                                className="h-7 rounded-lg px-2.5 text-xs"
-                                onClick={() => submit(`${item.query} (${option})`)}
-                                disabled={mutation.isPending}
-                              >
-                                {option}
+                      <SqlBlock sql={pin.sql} label="Saved SQL" copied={false} onCopy={() => void copySql(pin.sql, 1000 + idx)} />
+                    </div>
+                  ))
+                ) : (
+                  <div className="flex min-h-40 flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500 dark:border-white/15">
+                    <Bookmark className="mb-2 h-5 w-5 text-cyan-500" />
+                    No bookmarked queries yet. Click the bookmark icon on any SQL answer to save it here.
+                  </div>
+                )}
+              </div>
+            ) : (
+              <>
+                <AnimatePresence>
+                  {filteredHistory.map(({ item, index }) => {
+                    const isActive = activeResponse === item || (activeResponse?.query === item.query && activeResponse?.sql === item.sql);
+                    const isPinned = pinnedQueries.some((pin) => pin.query === item.query && pin.sql === item.sql);
+                    const sqlReady = isSqlAnswer(item);
+                    const langLabel = SQL_LANGUAGES.find((option) => option.value === item.insights.target_language)?.label ?? "SQL";
+                    const clarificationOptions = item.insights.clarification_options ?? [];
+                    const llmUsed = Boolean(item.insights.llm_trace?.active) && !item.insights.fallback_used;
+                    const spiderUsed = Boolean(item.insights.spider_examples?.length);
+
+                    return (
+                      <motion.div key={`${index}-${item.query}-${item.insights.confidence}`} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="space-y-2.5">
+                        <Message icon={<UserRound className="h-3.5 w-3.5" />} tone="user">{item.query}</Message>
+                        <Message icon={<Bot className="h-3.5 w-3.5" />} tone="assistant" active={isActive}>
+                          <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex flex-wrap gap-1.5">
+                              <Badge tone={item.insights.generic_sql ? "amber" : item.insights.valid ? "emerald" : "amber"}>
+                                {item.insights.generic_sql ? "Draft SQL" : sqlReady ? (item.insights.valid ? "Reviewed SQL" : "Needs review") : "Schema reference"}
+                              </Badge>
+                              {sqlReady ? <Badge tone="indigo">{item.insights.confidence}% confidence</Badge> : <Badge tone="slate">No SQL generated</Badge>}
+                              {llmUsed ? <Badge tone="cyan">LLM Assisted</Badge> : null}
+                              {spiderUsed ? <Badge tone="amber">Spider example</Badge> : null}
+                              {item.insights.target_language && item.insights.target_language !== "sql" ? <Badge tone="cyan">{langLabel}</Badge> : null}
+                              {item.insights.cache_hit ? <Badge tone="slate">Saved answer</Badge> : null}
+                            </div>
+                            <div className="flex items-center gap-1">
+                              <Button variant={isActive ? "subtle" : "ghost"} className="h-7 rounded-lg px-2 text-xs" onClick={() => setActiveResponse(item)} aria-label="Open decision trail" title="Inspect query review">
+                                <Sparkles className="h-3.5 w-3.5" />
+                                <span className="hidden sm:inline">Review</span>
                               </Button>
-                            ))}
+                              {sqlReady ? (
+                                <Button
+                                  variant={isPinned ? "subtle" : "ghost"}
+                                  className="h-7 w-7 rounded-lg px-0"
+                                  onClick={() => {
+                                    togglePinQuery({ query: item.query, sql: item.sql, confidence: item.insights.confidence });
+                                    pushToast({ title: isPinned ? "Bookmark removed" : "Query bookmarked", variant: "success", duration: 2000 });
+                                  }}
+                                  aria-label={isPinned ? "Remove bookmark" : "Bookmark query"}
+                                  title={isPinned ? "Remove bookmark" : "Bookmark query"}
+                                >
+                                  <Bookmark className={cn("h-3.5 w-3.5", isPinned && "fill-current")} />
+                                </Button>
+                              ) : null}
+                              <Button variant="ghost" className="h-7 w-7 rounded-lg px-0" onClick={() => void copySql(item.sql, index)} aria-label="Copy SQL" title="Copy SQL">
+                                {copiedIndex === index ? <Check className="h-3.5 w-3.5 text-emerald-500 dark:text-emerald-300" /> : <Copy className="h-3.5 w-3.5" />}
+                              </Button>
+                              <Button variant="ghost" className="h-7 w-7 rounded-lg px-0" onClick={() => deleteResponse(index)} aria-label="Delete chat" title="Delete chat">
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </Button>
+                            </div>
                           </div>
-                        </div>
-                      ) : null}
-                      {item.insights.generic_sql ? <div className="mt-2 rounded-lg border border-amber-300/25 bg-amber-300/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-100">This is a generic SQL draft. Connect or register the target schema before it can be treated as reviewed SQL.</div> : null}
-                      {index === history.length - 1 && suggestions.length ? <div className="mt-3 border-t border-slate-200/80 pt-3 dark:border-white/10 xl:hidden"><div className="mb-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500">Recommended next questions</div><div className="flex max-w-full gap-2 overflow-x-auto pb-1 scrollbar-thin">{suggestions.slice(0, 4).map((suggestion) => <Button key={suggestion} variant="outline" className="h-8 shrink-0 rounded-lg px-2.5 text-xs" onClick={() => submit(suggestion)} disabled={mutation.isPending}>{suggestion}</Button>)}</div></div> : null}
-                    </Message>
+
+                          <div className="mb-2 flex items-center justify-between gap-2 rounded-xl border border-cyan-300/25 bg-gradient-to-r from-cyan-500/10 to-indigo-500/10 p-2 xl:hidden">
+                            <div className="min-w-0">
+                              <div className="text-xs font-semibold text-cyan-800 dark:text-cyan-100">Review this answer</div>
+                              <div className="text-[11px] text-slate-500 dark:text-slate-400">Scores, engine details, and steps</div>
+                            </div>
+                            <Button variant="outline" className="h-8 shrink-0 rounded-lg px-2.5 text-xs" onClick={() => setMobileReview(item)}>
+                              <Sparkles className="h-3.5 w-3.5" />
+                              View review
+                            </Button>
+                          </div>
+
+                          <SqlBlock
+                            sql={item.sql}
+                            label={sqlReady ? langLabel : "Details"}
+                            copied={copiedIndex === index}
+                            onCopy={() => void copySql(item.sql, index)}
+                          />
+
+                          {sqlReady ? (
+                            <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                              <Button variant="subtle" className="h-7 rounded-lg px-2.5 text-xs" onClick={() => { setActiveResponse(item); router.push("/execution"); }}>
+                                <PlayCircle className="h-3.5 w-3.5" />
+                                Run preview
+                              </Button>
+                              <Button variant="outline" className="h-7 rounded-lg px-2.5 text-xs" onClick={() => { setActiveResponse(item); router.push("/planner"); }}>
+                                <Braces className="h-3.5 w-3.5" />
+                                Inspect plan
+                              </Button>
+                              <Button variant="outline" className="h-7 rounded-lg px-2.5 text-xs" onClick={() => { setActiveResponse(item); router.push("/optimizer"); }}>
+                                <Zap className="h-3.5 w-3.5" />
+                                Optimizer
+                              </Button>
+                              <Button variant="ghost" className="h-7 rounded-lg px-2.5 text-xs" onClick={() => { setActiveResponse(item); router.push(`/sql-repair?sql=${encodeURIComponent(item.sql)}`); }}>
+                                <Wrench className="h-3.5 w-3.5" />
+                                Repair
+                              </Button>
+                              <span className="mx-1 hidden h-4 w-px bg-slate-200 dark:bg-white/10 sm:inline-block" />
+                              <button
+                                type="button"
+                                onClick={() => submit(`${item.query} limit 10`)}
+                                disabled={mutation.isPending}
+                                className="rounded-md px-2 py-1 text-[11px] font-medium text-slate-500 transition hover:bg-slate-100 hover:text-cyan-700 dark:text-slate-400 dark:hover:bg-white/10 dark:hover:text-cyan-200"
+                              >
+                                + Top 10
+                              </button>
+                            </div>
+                          ) : null}
+
+                          {clarificationOptions.length ? (
+                            <div className="mt-2.5 rounded-xl border border-amber-300/30 bg-amber-500/10 p-2.5">
+                              <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-amber-800 dark:text-amber-200">
+                                Clarification options
+                              </div>
+                              <div className="flex flex-wrap gap-1.5">
+                                {clarificationOptions.map((option) => (
+                                  <Button key={option} variant="outline" className="h-7 rounded-lg px-2.5 text-xs" onClick={() => submit(`${item.query} (${option})`)} disabled={mutation.isPending}>
+                                    {option}
+                                  </Button>
+                                ))}
+                              </div>
+                            </div>
+                          ) : null}
+
+                          {item.insights.generic_sql ? (
+                            <div className="mt-2 rounded-lg border border-amber-300/25 bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-100">
+                              This is a generic SQL draft. Connect or register the target schema before it can be treated as reviewed SQL.
+                            </div>
+                          ) : null}
+                        </Message>
+                      </motion.div>
+                    );
+                  })}
+                </AnimatePresence>
+
+                {pendingQuery ? <Message icon={<UserRound className="h-3.5 w-3.5" />} tone="user">{pendingQuery}</Message> : null}
+                {mutation.isPending ? (
+                  <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="flex gap-2.5">
+                    <div className="mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-cyan-400 to-indigo-500 text-slate-950">
+                      <Bot className="h-3.5 w-3.5" />
+                    </div>
+                    <div className="flex min-w-0 flex-1 items-center gap-3 rounded-xl border border-cyan-300/30 bg-gradient-to-r from-cyan-500/10 to-indigo-500/10 p-3 text-sm text-cyan-800 dark:text-cyan-100">
+                      <Clock className="h-4 w-4 animate-spin" />
+                      Reviewing your request, building the query, and checking it for safety...
+                    </div>
                   </motion.div>
-                );
-              })}
-            </AnimatePresence>
-            {pendingQuery ? <Message icon={<UserRound className="h-3.5 w-3.5" />} tone="user">{pendingQuery}</Message> : null}
-            {mutation.isPending ? (
-              <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="flex gap-2.5">
-                <div className="mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-cyan-400 to-indigo-500 text-slate-950">
-                  <Bot className="h-3.5 w-3.5" />
-                </div>
-                <div className="flex min-w-0 flex-1 items-center gap-3 rounded-xl border border-cyan-300/30 bg-gradient-to-r from-cyan-500/10 to-indigo-500/10 p-3 text-sm text-cyan-800 dark:text-cyan-100">
-                  <Clock className="h-4 w-4 animate-spin" />
-                  Reviewing your request, building the query, and checking it for safety...
-                </div>
-              </motion.div>
-            ) : null}
-            {history.length > 0 && !filteredHistory.length && (
-              <div className="flex min-h-32 items-center justify-center rounded-xl border border-dashed border-slate-300 px-4 text-center text-sm text-slate-500 dark:border-white/10">
-                No chats match the current search.
-              </div>
-            )}
-            {!history.length && !pendingQuery && (
-              <div className="flex min-h-56 flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-slate-300/90 bg-gradient-to-br from-cyan-500/[0.04] via-transparent to-indigo-500/[0.05] px-6 text-center dark:border-white/15">
-                <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-cyan-400 to-indigo-500 text-slate-950 shadow-lg">
-                  <Sparkles className="h-6 w-6" />
-                </span>
-                <div className="max-w-md">
-                  <div className="text-sm font-semibold text-slate-900 dark:text-white">Start a data question</div>
-                  <p className="mt-1 text-xs leading-5 text-slate-500">Ask in plain language or select a suggested question below to build, review, and preview SQL.</p>
-                </div>
-              </div>
+                ) : null}
+
+                {history.length > 0 && !filteredHistory.length && (
+                  <div className="flex min-h-32 items-center justify-center rounded-xl border border-dashed border-slate-300 px-4 text-center text-sm text-slate-500 dark:border-white/10">
+                    No chats match the current search.
+                  </div>
+                )}
+
+                {!history.length && !pendingQuery && (
+                  <div className="space-y-4 py-2">
+                    <div className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-slate-300/90 bg-gradient-to-br from-cyan-500/[0.06] via-transparent to-indigo-500/[0.06] px-6 py-6 text-center dark:border-white/15">
+                      <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-cyan-400 to-indigo-500 text-slate-950 shadow-lg">
+                        <Sparkles className="h-6 w-6" />
+                      </span>
+                      <div className="text-base font-semibold text-slate-950 dark:text-white">Ask anything about your schema</div>
+                      <p className="max-w-md text-xs leading-5 text-slate-500 dark:text-slate-400">
+                        Get read-only SQL, see whether an LLM or Spider example was used, and inspect every check in the review panel.
+                      </p>
+                    </div>
+                    <div className="grid gap-3 md:grid-cols-3">
+                      {starterCategories.map((cat) => {
+                        const CatIcon = cat.icon;
+                        return (
+                          <div key={cat.title} className={cn("rounded-2xl border bg-gradient-to-br p-3.5", cat.tone)}>
+                            <div className="mb-2.5 flex items-center gap-2 text-xs font-semibold text-slate-900 dark:text-white">
+                              <CatIcon className="h-4 w-4 text-cyan-600 dark:text-cyan-300" />
+                              {cat.title}
+                            </div>
+                            <div className="space-y-1.5">
+                              {cat.prompts.map((prompt) => (
+                                <button
+                                  key={prompt}
+                                  type="button"
+                                  onClick={() => submit(prompt)}
+                                  className="block w-full rounded-lg border border-slate-200/80 bg-white/80 px-2.5 py-2 text-left text-xs text-slate-700 transition hover:border-cyan-400/50 hover:text-slate-950 dark:border-white/10 dark:bg-slate-950/60 dark:text-slate-200 dark:hover:border-cyan-300/40 dark:hover:text-white"
+                                >
+                                  {prompt}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </>
             )}
             <div ref={scrollAnchorRef} />
           </div>
-          <div className="sticky bottom-0 shrink-0 border-t border-slate-200/80 bg-white/95 p-3 backdrop-blur-xl dark:border-white/10 dark:bg-slate-950/92">
+
+          <div className="sticky bottom-0 shrink-0 border-t border-slate-200/80 bg-white/95 p-3 backdrop-blur-xl dark:border-white/10 dark:bg-slate-950/95">
             <div className="mb-2 flex max-w-full gap-1.5 overflow-x-auto pb-1 scrollbar-thin">
               {suggestions.map((item) => (
                 <Button key={item} variant="outline" className="h-7 shrink-0 rounded-full px-3 text-xs font-medium" onClick={() => submit(item)} disabled={mutation.isPending}>
@@ -447,13 +575,17 @@ export function CopilotChat() {
             </div>
             <div className="relative">
               <Textarea
-                className="max-h-40 min-h-[88px] resize-y rounded-xl break-words p-3 pr-9 text-sm leading-5"
+                ref={textareaRef}
+                className="max-h-40 min-h-[84px] resize-y rounded-xl break-words p-3 pr-9 text-sm leading-5"
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 onKeyDown={(event) => {
                   if (event.key === "Enter" && !event.shiftKey) {
                     event.preventDefault();
                     submit();
+                  } else if (event.key === "ArrowUp" && !query && history.length > 0) {
+                    event.preventDefault();
+                    setQuery(history.at(-1)?.query ?? "");
                   }
                 }}
                 placeholder="Ask for SQL in natural language"
@@ -470,8 +602,8 @@ export function CopilotChat() {
               ) : null}
             </div>
             <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-xs text-slate-500">
-                {voice.isListening ? "Voice stays on until you stop it. Completed speech sends automatically." : "Enter to generate · Shift+Enter for newline"}
+              <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+                {voice.isListening ? "Voice stays on until you stop it. Completed speech sends automatically." : "Enter to generate · ↑ recall last · Ctrl+/ focus"}
               </div>
               <div className="flex items-center gap-2">
                 <label className="sr-only" htmlFor="copilot-language">SQL language</label>
@@ -479,7 +611,7 @@ export function CopilotChat() {
                   id="copilot-language"
                   value={language}
                   onChange={(event) => setLanguage(event.target.value as SqlLanguage)}
-                  className="h-10 max-w-36 rounded-xl border border-slate-300 bg-white px-2.5 text-xs font-medium text-slate-800 outline-none transition focus:border-cyan-400 focus:ring-2 focus:ring-cyan-300/30 dark:border-white/15 dark:bg-slate-950 dark:text-slate-100"
+                  className="h-10 max-w-36 rounded-xl border border-slate-300 bg-white px-2.5 text-xs font-medium text-slate-800 outline-none transition focus:border-cyan-400 focus:ring-2 focus:ring-cyan-300/30 dark:border-white/15 dark:bg-slate-900 dark:text-slate-100"
                   aria-label="SQL language"
                 >
                   {SQL_LANGUAGES.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
@@ -507,6 +639,7 @@ export function CopilotChat() {
           </div>
         </CardContent>
       </Card>
+
       <AnimatePresence>
         {activeResponse ? (
           <motion.div className="hidden min-h-0 xl:block xl:h-full xl:overflow-hidden xl:pr-1" initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 24 }}>
@@ -516,14 +649,20 @@ export function CopilotChat() {
           </motion.div>
         ) : null}
       </AnimatePresence>
+
       <AnimatePresence>
         {mobileReview ? (
           <motion.div className="fixed inset-0 z-50 xl:hidden" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-            <button className="absolute inset-0 bg-slate-950/75 backdrop-blur-sm" onClick={() => setMobileReview(null)} aria-label="Close query review" />
+            <button className="absolute inset-0 bg-slate-950/80 backdrop-blur-sm" onClick={() => setMobileReview(null)} aria-label="Close query review" />
             <motion.section role="dialog" aria-modal="true" aria-label="Query review" className="absolute inset-x-0 bottom-0 flex h-[88dvh] flex-col overflow-hidden rounded-t-3xl border border-slate-200/80 bg-white shadow-2xl dark:border-white/10 dark:bg-slate-950" initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }} transition={{ type: "spring", damping: 28, stiffness: 300 }}>
               <div className="flex shrink-0 items-center justify-between border-b border-slate-200/80 px-4 py-3 dark:border-white/10">
-                <div><div className="text-[10px] font-semibold uppercase tracking-[0.16em] text-cyan-600 dark:text-cyan-300">Answer review</div><div className="mt-0.5 text-sm font-semibold text-slate-950 dark:text-white">Query review</div></div>
-                <Button variant="ghost" className="h-8 w-8 px-0" onClick={() => setMobileReview(null)} aria-label="Close review"><X className="h-4 w-4" /></Button>
+                <div>
+                  <div className="text-[10px] font-semibold uppercase tracking-[0.16em] text-cyan-600 dark:text-cyan-300">Answer review</div>
+                  <div className="mt-0.5 text-sm font-semibold text-slate-950 dark:text-white">Query review</div>
+                </div>
+                <Button variant="ghost" className="h-8 w-8 px-0" onClick={() => setMobileReview(null)} aria-label="Close review">
+                  <X className="h-4 w-4" />
+                </Button>
               </div>
               <div className="min-h-0 flex-1 p-3"><ExplainabilityPanel response={mobileReview} /></div>
             </motion.section>
@@ -561,8 +700,8 @@ function Message({
         className={cn(
           "min-w-0 flex-1 overflow-hidden break-words rounded-2xl border p-3.5 text-sm transition-all",
           tone === "user"
-            ? "border-indigo-300/30 bg-gradient-to-r from-indigo-500/[0.08] to-cyan-500/[0.06] font-medium text-slate-950 dark:border-indigo-300/20 dark:from-indigo-500/12 dark:to-cyan-500/8 dark:text-white"
-            : "border-slate-200/85 bg-white/85 text-slate-900 shadow-sm dark:border-white/10 dark:bg-white/[0.035] dark:text-slate-100",
+            ? "border-indigo-300/30 bg-gradient-to-r from-indigo-500/10 to-cyan-500/5 font-medium text-slate-950 dark:border-indigo-300/20 dark:from-indigo-500/15 dark:to-cyan-500/10 dark:text-white"
+            : "border-slate-200/80 bg-white/90 text-slate-900 shadow-sm dark:border-white/10 dark:bg-slate-900/60 dark:text-slate-100",
           active && "border-cyan-400/60 ring-1 ring-cyan-400/40 shadow-[0_0_24px_rgba(34,211,238,0.12)]"
         )}
       >
@@ -595,12 +734,12 @@ function SqlBlock({
   const parts = sql.split(SQL_TOKEN_PATTERN).filter((part) => part.length > 0);
   const lineCount = sql.trim().split("\n").length;
   return (
-    <div className="overflow-hidden rounded-xl border border-slate-800/80 bg-[#0b1222] shadow-inner dark:border-white/10">
-      <div className="flex items-center justify-between gap-2 border-b border-white/10 bg-slate-900/90 px-3 py-1.5 text-[11px] text-slate-300">
+    <div className="sql-code-surface overflow-hidden rounded-xl border border-slate-800/80 shadow-inner dark:border-white/10">
+      <div className="sql-code-header flex items-center justify-between gap-2 border-b border-white/10 bg-slate-900 px-3 py-1.5 text-[11px] text-slate-300">
         <span className="inline-flex items-center gap-1.5 font-medium">
           <Code2 className="h-3.5 w-3.5 text-cyan-300" />
           {label}
-          <span className="text-slate-500">· {lineCount} {lineCount === 1 ? "line" : "lines"}</span>
+          <span className="text-slate-400">· {lineCount} {lineCount === 1 ? "line" : "lines"}</span>
         </span>
         <button
           type="button"
@@ -611,18 +750,18 @@ function SqlBlock({
           {copied ? "Copied" : "Copy"}
         </button>
       </div>
-      <pre className="min-h-20 max-h-[38dvh] overflow-auto p-3.5 font-mono text-[13px] leading-6 text-cyan-50 xl:max-h-[52dvh] scrollbar-thin">
-        <code className="whitespace-pre-wrap break-words">
+      <pre className="min-h-20 max-h-[38dvh] overflow-auto p-3.5 font-mono text-[13px] leading-6 xl:max-h-[52dvh] scrollbar-thin">
+        <code className="sql-code-text whitespace-pre-wrap break-words">
           {parts.map((part, index) => {
             const upper = part.toUpperCase();
             const className = SQL_KEYWORDS.has(upper)
-              ? "font-semibold text-sky-300"
+              ? "sql-kw font-semibold text-sky-300"
               : part.startsWith("--")
-                ? "text-slate-500"
+                ? "sql-cmt text-slate-400"
                 : part.startsWith("'")
-                  ? "text-emerald-300"
+                  ? "sql-str text-emerald-300"
                   : /^\d/.test(part)
-                    ? "text-amber-300"
+                    ? "sql-num text-amber-300"
                     : undefined;
             return className ? <span key={`${part}-${index}`} className={className}>{part}</span> : part;
           })}

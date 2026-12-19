@@ -4,8 +4,11 @@ import json
 import os
 import re
 import sqlite3
+import threading
 import time
 import uuid
+
+_TELEMETRY_CONTEXT = threading.local()
 from collections import defaultdict, deque
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -2425,6 +2428,7 @@ class AgentTelemetryAgent:
                 "fallback_used": "INTEGER DEFAULT 0",
                 "retry_count": "INTEGER DEFAULT 0",
                 "latency_ms": "REAL DEFAULT 0",
+                "user_id": "INTEGER",
             }
             for column, ddl in migrations.items():
                 if column not in existing_columns:
@@ -2438,6 +2442,7 @@ class AgentTelemetryAgent:
         coverage: dict[str, object],
         provider_trace: dict[str, object] | None = None,
         complexity: str = "SIMPLE",
+        user_id: int | None = None,
     ) -> dict[str, object]:
         provider_trace = provider_trace or {}
         missing = sorted(set(
@@ -2471,6 +2476,8 @@ class AgentTelemetryAgent:
                 if isinstance(stage, dict)
             ),
         }
+        if user_id is None:
+            user_id = getattr(_TELEMETRY_CONTEXT, "user_id", None)
         with sqlite3.connect(self.db_path) as conn:
             conn.execute(
                 """
@@ -2479,9 +2486,9 @@ class AgentTelemetryAgent:
                     column_score, aggregation_score, semantic_score, missing_concepts,
                     provider, model, complexity, system_confidence, model_confidence,
                     planner_confidence, validator_confidence, coverage_confidence,
-                    fallback_used, retry_count, latency_ms
+                    fallback_used, retry_count, latency_ms, user_id
                 )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     query,
@@ -2505,6 +2512,7 @@ class AgentTelemetryAgent:
                     int(payload["fallback_used"]),
                     int(payload["retry_count"]),
                     float(payload["latency_ms"]),
+                    int(user_id) if user_id is not None else None,
                 ),
             )
         return payload
@@ -4519,7 +4527,15 @@ class EnterpriseSQLCopilot:
             self.cache.put(query, result)
         return result
 
-    def run(self, query: str, allow_cache: bool = True) -> CopilotResult:
+    def run(self, query: str, allow_cache: bool = True, user_id: int | None = None) -> CopilotResult:
+        previous_user_id = getattr(_TELEMETRY_CONTEXT, "user_id", None)
+        _TELEMETRY_CONTEXT.user_id = user_id
+        try:
+            return self._run_with_context(query, allow_cache=allow_cache)
+        finally:
+            _TELEMETRY_CONTEXT.user_id = previous_user_id
+
+    def _run_with_context(self, query: str, allow_cache: bool = True) -> CopilotResult:
         request_id = uuid.uuid4().hex[:12]
         run_started_at = time.perf_counter()
         workflow_run = self.workflow.invoke(query=query, request_id=request_id)

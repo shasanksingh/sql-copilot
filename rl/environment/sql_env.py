@@ -75,10 +75,16 @@ def ensure_feedback_table(db_path: str | Path | None) -> None:
                 reward REAL NOT NULL,
                 execution_time REAL NOT NULL,
                 validation_status TEXT NOT NULL,
-                timestamp TEXT NOT NULL
+                timestamp TEXT NOT NULL,
+                user_id INTEGER
             )
             """
         )
+        existing_columns = {
+            row[1] for row in conn.execute("PRAGMA table_info(agent_feedback)").fetchall()
+        }
+        if "user_id" not in existing_columns:
+            conn.execute("ALTER TABLE agent_feedback ADD COLUMN user_id INTEGER")
         conn.commit()
 
 
@@ -89,6 +95,7 @@ def store_experience(
     reward: float,
     execution_time: float,
     validation_status: str,
+    user_id: int | None = None,
 ) -> None:
     if not db_path:
         return
@@ -97,9 +104,9 @@ def store_experience(
         conn.execute(
             """
             INSERT INTO agent_feedback (
-                query, generated_sql, reward, execution_time, validation_status, timestamp
+                query, generated_sql, reward, execution_time, validation_status, timestamp, user_id
             )
-            VALUES (?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 query,
@@ -108,6 +115,7 @@ def store_experience(
                 float(execution_time),
                 validation_status,
                 datetime.now(timezone.utc).isoformat(),
+                int(user_id) if user_id is not None else None,
             ),
         )
         conn.commit()

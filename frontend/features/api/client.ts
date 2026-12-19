@@ -349,7 +349,7 @@ export function getErDiagram() {
 
 export function getMetrics(
   range?: MetricsRange["key"],
-  scope?: "public" | "private" | "all"
+  scope?: "public" | "private" | "all" | "mine"
 ) {
   const params = new URLSearchParams();
   if (range) params.set("range", range);

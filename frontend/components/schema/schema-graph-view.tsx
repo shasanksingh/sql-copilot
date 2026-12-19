@@ -83,7 +83,7 @@ function TableNode({ data }: NodeProps<TableNodeData>) {
             ? "border-cyan-400/60 ring-1 ring-cyan-400/30"
             : data.highlighted
               ? "border-indigo-400/60"
-              : "border-slate-300/80 hover:border-cyan-400/55 dark:border-white/15 dark:hover:border-cyan-300/45",
+              : "border-slate-300/80 hover:border-cyan-400/60 dark:border-white/15 dark:hover:border-cyan-300/50",
         data.dimmed && "opacity-25 saturate-50"
       )}
     >
@@ -489,7 +489,7 @@ function SchemaGraphCanvas() {
           <Controls className="overflow-hidden rounded-lg border border-slate-200/80 bg-white/95 text-slate-950 dark:border-white/10 dark:bg-slate-950/90 dark:text-white" />
         </ReactFlow>
 
-        <div className="pointer-events-none absolute bottom-3 left-14 z-10 hidden items-center gap-3 rounded-full border border-slate-200/80 bg-white/90 px-3 py-1 text-[11px] text-slate-600 shadow backdrop-blur dark:border-white/10 dark:bg-slate-950/85 dark:text-slate-300 md:flex">
+        <div className="pointer-events-none absolute bottom-3 left-14 z-10 hidden items-center gap-3 rounded-full border border-slate-200/80 bg-white/90 px-3 py-1 text-[11px] text-slate-600 shadow backdrop-blur dark:border-white/10 dark:bg-slate-950/90 dark:text-slate-300 md:flex">
           <span className="inline-flex items-center gap-1"><KeyRound className="h-3 w-3 text-emerald-500" />PK</span>
           <span className="inline-flex items-center gap-1"><Link2 className="h-3 w-3 text-indigo-500" />FK</span>
           <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-cyan-400" />Selected join</span>
@@ -575,7 +575,7 @@ function SchemaGraphCanvas() {
             </div>
           </aside>
         ) : (
-          <div className="pointer-events-none absolute bottom-3 left-1/2 z-10 hidden -translate-x-1/2 rounded-full border border-slate-200/80 bg-white/90 px-3 py-1 text-xs text-slate-600 shadow backdrop-blur dark:border-white/10 dark:bg-slate-950/85 dark:text-slate-300 lg:block">
+          <div className="pointer-events-none absolute bottom-3 left-1/2 z-10 hidden -translate-x-1/2 rounded-full border border-slate-200/80 bg-white/90 px-3 py-1 text-xs text-slate-600 shadow backdrop-blur dark:border-white/10 dark:bg-slate-950/90 dark:text-slate-300 lg:block">
             Click a table card to inspect columns &amp; trace joins · Drag nodes to rearrange
           </div>
         )}
