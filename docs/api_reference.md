@@ -8,7 +8,6 @@ The Flask backend serves the SQL copilot, authentication, schema governance, liv
 | --- | --- | --- |
 | `GET` | `/` | Service metadata and endpoint index |
 | `GET` | `/health` | Backend and loaded-schema health |
-| `GET` | `/metrics` | Authenticated dashboard quality metrics as JSON; administrators may select isolated activity scopes |
 | `GET` | `/observability/metrics` | Prometheus operational metrics; optional bearer token protection |
 | `GET` | `/legacy` | Static legacy UI |
 | `POST` | `/auth/signup` | Create user, session, and CSRF cookie |
@@ -21,6 +20,7 @@ The Flask backend serves the SQL copilot, authentication, schema governance, liv
 | Method | Endpoint | Purpose |
 | --- | --- | --- |
 | `GET` | `/auth/me` | Current user and session expiry |
+| `GET` | `/metrics` | Dashboard metrics with enforced user ownership and administrator scope |
 | `POST` | `/auth/logout` | Revoke current session |
 | `POST` | `/sql` | Generate validated read-only SQL |
 | `GET` | `/runtime/config` | Provider and D-drive runtime path diagnostics |
@@ -64,7 +64,7 @@ Unsafe authenticated methods require the `sql_copilot_csrf` cookie value in `X-C
 
 `GET /observability/metrics` emits Prometheus exposition data rather than chat/session history. It contains aggregate request, latency, validation, cache, provider-readiness, and confidence metrics. If `METRICS_BEARER_TOKEN` is configured, callers must include `Authorization: Bearer <token>`. See [observability.md](observability.md) for the metric contract and Grafana dashboard.
 
-`GET /metrics?range=month&scope=all` includes both public and confidential activity only for an authenticated administrator. Administrators can use `scope=public`, `scope=private`, or `scope=all`. Requests from regular users are always constrained to `scope=public`, even when another scope is supplied. Confidential activity remains in the separate private telemetry database and is marked `visibility: confidential` in administrator responses.
+`GET /metrics?range=month&scope=all` includes both public and confidential activity only for an authenticated administrator. Administrators can use `scope=public`, `scope=private`, or `scope=all`. Administrators may also use `scope=mine` to see only their own records. Requests from regular users are constrained to public records owned by their authenticated user ID, even when `scope=all` is supplied. `user_scoped` reports whether ownership filtering applies. Confidential activity remains in the separate private telemetry database and is marked `visibility: confidential` in administrator responses.
 
 ## Schema Studio Payload
 
@@ -87,3 +87,7 @@ Unsafe authenticated methods require the `sql_copilot_csrf` cookie value in `X-C
 ```
 
 Live changes are persisted to `DYNAMIC_SCHEMA_FILE` and refresh retrieval, graph, planner, and dashboard-visible catalog state without a backend restart.
+
+## Dashboard client behavior
+
+`GET /metrics` supplies the trend rows used by local text and All/Valid/Review activity filters, confidence distribution, fallback counts, and latency extrema. No new dashboard-launcher or confidence-distribution API exists. The launcher navigates to `/copilot?q=<encoded prompt>` and pre-fills the question without submitting it. A recorded `valid` flag is not evidence of live database execution. Presentation confidence buckets are documented separately from backend gates in [confidence and evaluation](confidence_and_evaluation.md).

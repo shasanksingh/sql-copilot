@@ -1,57 +1,44 @@
-# Confidence And Evaluation
+# Confidence and evaluation
 
-Confidence is evidence-based. The system does not use model self-reported confidence as the final answer.
+Reviewed against application revision `952c393e` on 20 December 2026. Confidence is deterministic evidence scoring, not a calibrated probability or an LLM self-assessment.
 
-## Signals
+## Enterprise component score
 
-The response tracks:
+`agentic/confidence_coordinator.py` combines intent 25%, entity 20%, column 15%, join 15%, aggregation 10%, semantic 10%, and validation 5%. `CONFIDENCE_WEIGHTS_JSON` can override weights, which are normalized. The score is clamped to 0-100 after diagnostic penalties.
 
-- intent confidence
-- entity confidence
-- column confidence
-- join confidence
-- aggregation confidence
-- semantic coverage confidence
-- validator confidence
-- planner confidence
-- model confidence
-- system confidence
+Penalties include invalid SQL (25), unresolved concepts (12 each, cap 30), ambiguity (6 each, cap 20), low column/join/entity/semantic coverage, missing displays (20 for one, up to 40), missing joins (`min(50,20+10*n)`), and incomplete joins (`min(30,10+10*n)`). See the implementation for exact low-coverage formulas.
 
-The model confidence is advisory. SQL validity and planner/schema alignment are deterministic gates.
+## Final adjustment without an active LLM
 
-## Bands
+For a valid ordinary plan with `llm_trace.active=false`, `EnterpriseSQLCopilot.run` starts with the rounded component score and subtracts:
 
-Defaults:
+| Plan feature | Deduction |
+| --- | ---: |
+| Each join | 2 |
+| Filters | 1.5 each, capped at 4 |
+| Any aggregation | 2 |
+| Any grouping | 1.5 |
+| Any ordering | 1 |
+| Projection other than SELECT star | 1 |
 
-| Range | Band | Behavior |
-| --- | --- | --- |
-| `90-100` | `HIGH` | Return normally |
-| `75-89` | `MEDIUM` | Return with visible confidence context |
-| `0-74` | `LOW` | Ask for clarification or refuse unsafe output |
+The result is rounded and capped at **98**. If the pre-adjustment score already reaches the configured low threshold, that threshold becomes a floor for this adjustment; otherwise the floor is zero. Other ordinary no-active-LLM results receive the 98 cap without structural deductions. An attempted model call may leave `active=true` even if deterministic SQL is retained. Specialized business-rule paths have their own handling.
 
-Configure bands with `CONFIDENCE_LOW_THRESHOLD` and `CONFIDENCE_HIGH_THRESHOLD`. Configure component weights with `CONFIDENCE_WEIGHTS_JSON`, for example `{"intent":0.25,"entity":0.2,"column":0.15,"join":0.15,"aggregation":0.1,"semantic":0.1,"validation":0.05}`.
+Illustration with raw score 100: a plain listing has final 98; a grouped COUNT with explicit projection deducts 4.5 and rounds to 96. These examples assume valid plans and no other operations or penalties. `model_confidence` is separate. Final `confidence` and `confidence_breakdown.overall` can differ from pre-adjustment diagnostics such as `system_confidence` and `total_confidence`.
 
-## Benchmark
+## Backend approval bands and UI buckets
 
-Run the 120-case enterprise benchmark:
+Enterprise defaults are HIGH >=90, MEDIUM >=75 and <90, LOW <75, configurable through `CONFIDENCE_HIGH_THRESHOLD` and `CONFIDENCE_LOW_THRESHOLD`. Unresolved concepts, ambiguity, or invalid SQL remain independent gates; a number alone does not approve a query.
 
-```powershell
-python tools\enterprise_query_benchmark.py
-```
+The dashboard distribution instead uses High >=85, Moderate >=65 and <85, Needs review <65. These are presentation buckets over existing trend rows, not recalculated scores or backend approval bands. Direct means `fallback_used=false`; it does not prove no LLM ran. Latencies measure application response time, not database execution.
 
-Run the configured NVIDIA provider only when credentials are intentionally present:
+## Generic Spider drafts
 
-```powershell
-python tools\enterprise_query_benchmark.py --with-provider
-```
+Nearest-example drafts start at **61**. A simple locally matched entity listing uses **68**. An anchored fallback caps its existing score at 68. The generic API caps the score at **80** and currently labels these drafts MEDIUM even below the enterprise threshold of 75. This inconsistency must not be mistaken for enterprise-schema validation. A generic draft may mention tables or attributes absent from the active schema.
 
-The script writes:
+## Verification and benchmarks
 
-- `reports/enterprise_query_planning_before_after.md`
-- `reports/nvidia_gpt_oss_20b_evaluation.md`
+Run `python -m pytest -q` in an isolated runtime for regression checks. Release smoke checks exercise authentication, CSRF, roles, metrics ownership, deterministic SQL, grouping, confidence differences, and real Spider corpus entity matching without a network or provider key. Public checks verify health, access rejection, login redirects, and build identity. See [release notes](release_notes.md).
 
-If NVIDIA is not configured, the report explicitly says the provider run was not executed. It does not fabricate accuracy, latency, token, fallback, or hallucination metrics.
+`python tools/enterprise_query_benchmark.py` runs the enterprise benchmark. Add `--with-provider` only when intentionally evaluating a configured remote provider. Historical reports in `reports/` retain the model, date and conditions of that run; they are not current-release accuracy claims. No remote-provider accuracy benchmark is implied by deployment readiness.
 
-## Ablations
-
-Experimental runs can set `USE_SCHEMA_GRAPH`, `USE_BUSINESS_LOGIC`, `USE_HYBRID_RETRIEVAL`, `USE_LLM_PLANNER`, `USE_LLM_CRITIC`, and `USE_VALIDATOR`. Production keeps validator safety locked on even if `USE_VALIDATOR=false` is present.
+Evaluation should include held-out questions, expected schema/AST checks, execution-result equivalence against controlled data, rejection/clarification quality, and confidence calibration. Experimental flags include `USE_SCHEMA_GRAPH`, `USE_BUSINESS_LOGIC`, `USE_HYBRID_RETRIEVAL`, `USE_LLM_PLANNER`, `USE_LLM_CRITIC`, and `USE_VALIDATOR`; production keeps validator safety enabled.

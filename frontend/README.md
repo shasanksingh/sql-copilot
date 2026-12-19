@@ -139,3 +139,9 @@ Playwright uses the production Next.js build and a local Uvicorn backend. It cov
 ## Execution Safety
 
 The execution page is a preview and export workflow. It does not send arbitrary SQL to a live database because the backend deliberately exposes generation and validation, not general-purpose execution.
+
+## Current dashboard behavior
+
+The Quick SQL launcher pre-fills `/copilot?q=...` without auto-submitting. Recent activity supports text search and All/Valid/Review filters over loaded trend rows. Confidence distribution uses UI buckets of >=85, 65 to <85, and <65, distinct from backend acceptance bands. Direct means `fallback_used=false`, not necessarily no LLM. Response latency is not database execution time. The custom local SVG `CopilotIcon` is shared across workspace views.
+
+Production builds use the OpenNext Worker; Pages proxies that Worker. See the [deployment runbook](../docs/cloudflare_oracle_deployment_guide.md), [frontend architecture](../docs/frontend_architecture.md), and [documentation index](../docs/README.md). Existing browser tests include selectors for earlier UI controls; passing lint/build does not imply that every historical Playwright scenario was rerun or remains current.

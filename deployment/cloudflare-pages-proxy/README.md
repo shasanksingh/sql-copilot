@@ -21,3 +21,7 @@ custom domain to the Pages project using the `is-a.dev` Cloudflare Pages guide.
 Then append `https://sql-copilot.is-a.dev` to `FRONTEND_ORIGINS` on Oracle and
 restart the API container so credentialed requests are allowed from the new
 origin.
+
+## Application update boundary
+
+This proxy is unchanged in application revision `952c393e`. Deploying the OpenNext Worker updates the application reachable through this hostname; a separate Pages deployment is required only when files in this proxy project or its configuration change. Verify both Pages and Worker `/BUILD_ID` values after an application release. See the [combined runbook](../../docs/cloudflare_oracle_deployment_guide.md).

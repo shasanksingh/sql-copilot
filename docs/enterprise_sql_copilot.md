@@ -24,7 +24,7 @@ flowchart LR
   G --> J[Join Discovery]
   J --> P[Query Planner]
   P --> PV[Plan Validation]
-  PV --> N[Optional NVIDIA GPT-OSS-20B Assist]
+  PV --> N[Optional NVIDIA model assist]
   N --> S[SQL Generation or Repair]
   S --> X[Read-only Validation]
   X --> K[Coverage Analysis]
@@ -76,7 +76,7 @@ tests/
 - Query Planner builds a structured plan before SQL generation.
 - Query Planner uses schema-driven measure, date, dimension, and role-aware join resolvers across supported tables rather than exact prompt-only branches.
 - Plan Validation checks tables, columns, relationships, aggregations, filters, and graph connectivity before optional model assistance.
-- NVIDIA GPT-OSS-20B can review plans, generate SQL, repair validator failures, and summarize reasoning from bounded schema context.
+- The configured NVIDIA model can review plans, generate SQL, repair validator failures, and summarize reasoning from bounded schema context.
 - SQL Generation renders only from the accepted plan and falls back to deterministic output when the provider is missing or unsafe.
 - SQL Validation enforces one read-only `SELECT`, schema validity, and intent requirements.
 - Coverage Analysis verifies that requested displays, filters, groups, and aggregates survive into SQL.
@@ -159,3 +159,9 @@ npm run test:e2e
 ```
 
 The Python suite covers agent semantics, confidence, validation, authentication, CSRF, session revocation, role checks, schema request ownership, and upload metadata. Playwright covers authenticated desktop and mobile workflows against the real API.
+
+## Current product and deployment behavior
+
+The dashboard includes a prompt launcher, client-side activity search/status filters, confidence distribution, and response-latency extrema. Launching pre-fills Copilot without issuing `/sql`. Direct/fallback counts derive from `fallback_used`; they do not establish LLM provenance. See [frontend architecture](frontend_architecture.md).
+
+The public Pages hostname proxies the OpenNext Worker, which serves the UI and forwards API routes to the Oracle HTTPS endpoint. Oracle preserves runtime SQLite, private metadata, and secrets outside source-only Docker builds. See [the deployment runbook](cloudflare_oracle_deployment_guide.md). Application source revision `952c393e` was reviewed on 20 December 2026; actual release checks are recorded in [release notes](release_notes.md).

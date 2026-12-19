@@ -1,6 +1,6 @@
-# NVIDIA GPT-OSS-20B Provider
+# NVIDIA provider configuration
 
-NVIDIA GPT-OSS-20B is supported as an optional OpenAI-compatible server-side provider. The deterministic planner, schema graph, SQL validator, coverage agents, and confidence coordinator remain authoritative.
+NVIDIA is an optional server-side provider. The current source default is `nvidia/nemotron-3.5-lightning-30b-a3b`; this historical filename is retained for existing links. The deterministic planner, schema graph, SQL validator, coverage agents, and confidence coordinator remain authoritative.
 
 ## Environment
 
@@ -9,7 +9,7 @@ Use a root `.env` or shell variables. The backend loads `.env` before provider i
 ```dotenv
 SQL_COPILOT_LLM_PROVIDER=nvidia
 NVIDIA_API_KEY=
-NVIDIA_MODEL=openai/gpt-oss-20b
+SQL_COPILOT_CHAT_MODEL=nvidia/nemotron-3.5-lightning-30b-a3b
 NVIDIA_BASE_URL=https://integrate.api.nvidia.com/v1
 LLM_TIMEOUT_SECONDS=30
 LLM_MAX_RETRIES=2
@@ -21,12 +21,7 @@ MAX_GENERATION_RETRIES=3
 
 The generic aliases `LLM_PROVIDER`, `LLM_MODEL`, `LLM_API_KEY`, and `LLM_API_BASE` are reserved for intentionally configured custom OpenAI-compatible providers. NVIDIA should use `NVIDIA_API_KEY`, `NVIDIA_MODEL`, and `NVIDIA_BASE_URL`.
 
-The NVIDIA adapter uses the installed OpenAI Python SDK chat-completions API with:
-
-```python
-OpenAI(base_url="https://integrate.api.nvidia.com/v1", api_key=os.environ["NVIDIA_API_KEY"])
-client.chat.completions.create(model="openai/gpt-oss-20b", messages=[...])
-```
+The NVIDIA path uses `NvidiaHttpChatCompletionsProvider` and Python HTTP requests to the OpenAI-compatible chat-completions endpoint. It does not require the OpenAI SDK for that adapter. Model, URL, timeout, retry and token limits are configuration-driven. Do not infer the active deployment model from historical report filenames; inspect the sanitized health response.
 
 Only `message.content` is parsed as structured JSON. Provider-specific reasoning fields are not logged or exposed to users.
 

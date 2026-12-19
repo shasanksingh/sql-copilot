@@ -85,3 +85,13 @@ npm run test:e2e
 ```
 
 Browser tests run against the production Next.js build and local API. Coverage includes auth redirect, signup, real SQL generation, contextual plus cross-domain suggestions, desktop suggestion/composer geometry, sidebar collapse, and mobile navigation and overflow.
+
+## Dashboard launcher and activity controls
+
+Application revision `952c393e` adds a Quick SQL launcher. Submission trims and URL-encodes the prompt into `/copilot?q=...`; Copilot reads it on mount and pre-fills the composer. Generation still requires an explicit submit.
+
+Recent activity filters loaded trend rows by case-insensitive question text and All/Valid/Review status, then displays the latest six matches. Range and administrator scope continue to select the underlying data. Confidence distribution groups those rows into >=85, >=65 and <85, and <65. These UI buckets do not alter backend confidence or approval thresholds.
+
+Direct/alternative counts inspect `fallback_used`; direct does not imply that no LLM ran. Fastest/slowest values are response latencies over the selected rows, using `latency_ms` or `execution_time * 1000`. Empty data displays zero and an empty state. A valid label represents recorded validation, not query execution.
+
+`components/ui/copilot-icon.tsx` provides a reusable local SVG React component across the workspace. The responsive shell, chat composer, schema graph, dashboard cards, and mobile toast placement retain their existing mobile behavior. The topbar command search opens the command palette; navigation is also available through the sidebar/mobile drawer.

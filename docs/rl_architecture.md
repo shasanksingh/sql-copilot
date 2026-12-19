@@ -24,13 +24,13 @@ flowchart LR
 5. Agent outcomes can be written to the `agent_feedback` SQLite table.
 6. `/metrics` converts stored outcomes into dashboard quality and operational signals.
 
-RL does not bypass authentication, CSRF, SQL validation, coverage checks, confidence gating, or provider fallback policy. NVIDIA GPT-OSS-20B output must already be planner-aligned and validator-approved before RL can be considered as an optional optimization signal.
+RL does not bypass authentication, CSRF, SQL validation, coverage checks, confidence gating, or provider fallback policy. The configured NVIDIA model output must already be planner-aligned and validator-approved before RL can be considered as an optional optimization signal.
 
 ## Storage Separation
 
-`AGENT_FEEDBACK_DB_PATH` defaults to `backend/sql_agent_feedback.sqlite` and contains model feedback and telemetry.
+`AGENT_FEEDBACK_DB_PATH` resolves through the runtime configuration (normally under `SQL_COPILOT_SQLITE_DIR`) and contains model feedback and telemetry.
 
-`AUTH_DB_PATH` defaults to `backend/sql_copilot.db` and contains users, sessions, product feedback, schema requests, and structured application logs.
+`AUTH_DB_PATH` resolves through the runtime configuration (normally under `SQL_COPILOT_SQLITE_DIR`) and contains users, sessions, product feedback, schema requests, and structured application logs.
 
 Keeping these concerns separate allows model-training data to be retained or rotated independently from identity data.
 

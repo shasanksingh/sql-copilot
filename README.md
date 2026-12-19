@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  SQL Copilot turns business questions into schema-grounded, read-only SQL through deterministic planning, LangGraph orchestration, optional NVIDIA GPT-OSS assistance, validation, confidence gating, and a polished enterprise workspace.
+  SQL Copilot turns business questions into schema-grounded, read-only SQL through deterministic planning, explicit Python coordination with LangGraph workflow metadata, optional NVIDIA model assistance, validation, confidence gating, and a polished enterprise workspace.
 </p>
 
 <p align="center">
@@ -15,7 +15,7 @@
   <img src="https://img.shields.io/badge/Frontend-Next.js%2015-111827?style=for-the-badge&logo=nextdotjs&logoColor=white" alt="Next.js 15" />
   <img src="https://img.shields.io/badge/UI-React%2019-61DAFB?style=for-the-badge&logo=react&logoColor=0f172a" alt="React 19" />
   <img src="https://img.shields.io/badge/Backend-Flask%20ASGI-000000?style=for-the-badge&logo=flask&logoColor=white" alt="Flask ASGI backend" />
-  <img src="https://img.shields.io/badge/Provider-NVIDIA%20GPT--OSS-76B900?style=for-the-badge&logo=nvidia&logoColor=white" alt="NVIDIA GPT-OSS provider" />
+  <img src="https://img.shields.io/badge/Provider-NVIDIA%20Nemotron-76B900?style=for-the-badge&logo=nvidia&logoColor=white" alt="NVIDIA provider" />
   <img src="https://img.shields.io/badge/Workflow-LangGraph-1f6feb?style=for-the-badge" alt="LangGraph workflow" />
   <img src="https://img.shields.io/badge/Tracing-LangSmith-3B82F6?style=for-the-badge" alt="Optional LangSmith tracing" />
   <img src="https://img.shields.io/badge/Operations-Grafana%20%2B%20Prometheus-F46800?style=for-the-badge" alt="Optional Grafana and Prometheus monitoring" />
@@ -33,7 +33,7 @@ SQL Copilot is built for teams that need controlled SQL generation instead of a 
 | --- | --- |
 | Natural-language analytics | Detects intent, entities, measures, dimensions, filters, time ranges, and grouping requirements before SQL is generated. |
 | Schema grounding | Links user language to known tables, columns, foreign keys, business descriptions, dynamic schema additions, and sample Spider SQL patterns. |
-| Governed model use | NVIDIA GPT-OSS is optional and receives bounded schema/query-plan context only after deterministic planning. |
+| Governed model use | The configured NVIDIA model is optional and receives bounded schema/query-plan context only after deterministic planning. |
 | Low-confidence handling | In-schema but ambiguous requests ask for clarification instead of fabricating SQL. |
 | Out-of-schema questions | The assistant can provide generic SQL guidance using the Spider RAG corpus and synthetic examples without pretending the enterprise schema contains missing tables. |
 | Safety | Only one read-only `SELECT` statement is accepted; write, DDL, privilege, and execution operations are blocked. |
@@ -46,7 +46,7 @@ The workspace is designed as an operational SQL assistant, not a marketing dashb
 
 | Area | Purpose |
 | --- | --- |
-| Dashboard | Provider health, LLM success/fallback rate, planner accuracy, SQL accuracy, validator precision, confidence reliability, recent activity, range filters, analytics, schema health, and relationship graph modal. |
+| Dashboard | Quick SQL launcher, activity search/status filters, confidence distribution, response-latency extrema, provider health, LLM success/fallback rate, planner accuracy, SQL accuracy, validator precision, confidence reliability, recent activity, range filters, analytics, schema health, and relationship graph modal. |
 | SQL Copilot | Natural-language prompt, SQL answer, generic guidance, deterministic fallback visibility, provider status, history, export, and explainability. |
 | Schema Explorer | Table and column search, domain filtering, relationships, and join recommendations. |
 | Schema Graph | React Flow relationship graph with zoom, pan, minimap, and animated join edges. |
@@ -137,7 +137,7 @@ flowchart LR
   end
 
   subgraph Providers["Optional Providers"]
-    Nvidia["NVIDIA GPT-OSS-20B chat completions"]
+    Nvidia["Configured NVIDIA chat completions"]
     Custom["OpenAI-compatible provider"]
     Ollama["Ollama"]
     Local["Deterministic local planner"]
@@ -307,14 +307,14 @@ SQL Copilot combines three knowledge sources:
 
 Retrieval uses BM25 immediately and FAISS when embeddings are configured. Schema Studio refreshes table maps, relationship maps, Mermaid ER output, planner hints, retrieval documents, FAISS indexes, and cached copilot instances after live changes.
 
-## NVIDIA GPT-OSS Provider
+## NVIDIA provider
 
 NVIDIA is supported as an optional server-side chat-completions provider.
 
 ```dotenv
 SQL_COPILOT_LLM_PROVIDER=nvidia
 NVIDIA_API_KEY=
-NVIDIA_MODEL=openai/gpt-oss-20b
+SQL_COPILOT_CHAT_MODEL=nvidia/nemotron-3.5-lightning-30b-a3b
 NVIDIA_BASE_URL=https://integrate.api.nvidia.com/v1
 LLM_TIMEOUT_SECONDS=30
 LLM_MAX_RETRIES=2
@@ -322,11 +322,7 @@ LLM_TEMPERATURE=0
 MAX_GENERATION_RETRIES=3
 ```
 
-The adapter uses the OpenAI-compatible client against NVIDIA's base URL:
-
-```python
-OpenAI(base_url="https://integrate.api.nvidia.com/v1", api_key=os.environ["NVIDIA_API_KEY"])
-```
+The NVIDIA path uses `NvidiaHttpChatCompletionsProvider`, a direct HTTP adapter for the OpenAI-compatible chat-completions protocol. The active model is configuration-driven; the current source default is `nvidia/nemotron-3.5-lightning-30b-a3b`. Historical GPT-OSS filenames identify earlier evaluations.
 
 Provider output must be structured JSON and still passes deterministic validation. Missing keys, timeouts, rate limits, network failures, invalid output, and provider unavailability all fall back to the deterministic SQL path.
 
@@ -491,6 +487,10 @@ GET    /admin/audit-logs
 | [docs/enterprise_query_planning.md](docs/enterprise_query_planning.md) | Planner-first SQL generation. |
 | [docs/confidence_and_evaluation.md](docs/confidence_and_evaluation.md) | Confidence bands, signals, benchmark tools. |
 | [docs/enterprise_sql_copilot.md](docs/enterprise_sql_copilot.md) | Product-level architecture notes. |
+
+## Current documentation
+
+See the [documentation index](docs/README.md), [interview preparation](INTERVIEW_QUESTIONNAIRE_MULTIAGENT_SQL_COPILOT.md), [Cloudflare and Oracle runbook](docs/cloudflare_oracle_deployment_guide.md), and [release notes](docs/release_notes.md). The current NVIDIA source default is `nvidia/nemotron-3.5-lightning-30b-a3b`; older GPT-OSS filenames identify historical evaluations. The dashboard launcher pre-fills a question and does not execute SQL.
 
 ## Deployment Boundaries
 

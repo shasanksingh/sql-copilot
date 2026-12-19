@@ -59,3 +59,7 @@ PRIVATE_SCHEMA_ALLOW_REMOTE_LLM=0
 ```
 
 Create the initial administrator with `BOOTSTRAP_ADMIN_*` values in the server-only runtime secret file. Remove or rotate the bootstrap password after first login. Never place these values in frontend variables or a committed environment file.
+
+## Dashboard scope clarification
+
+`GET /metrics` is authenticated dashboard JSON, separate from `/observability/metrics`. Ordinary accounts receive only their own public records even when requesting all activity. Administrators may select all, public, private, or mine; mine filters by their authenticated user ID. Dashboard search/status controls operate locally on returned rows. A direct count reflects `fallback_used=false`, not proof that no model was called. See [the API reference](api_reference.md) and [confidence notes](confidence_and_evaluation.md).

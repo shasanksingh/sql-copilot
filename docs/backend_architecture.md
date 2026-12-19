@@ -66,7 +66,6 @@ Public:
 ```text
 GET  /
 GET  /health
-GET  /metrics
 GET  /legacy
 POST /auth/signup
 POST /auth/login
@@ -78,6 +77,7 @@ Authenticated:
 
 ```text
 GET  /auth/me
+GET  /metrics
 POST /auth/logout
 POST /sql
 GET  /schema/catalog
@@ -152,9 +152,9 @@ This lets admins apply generated schema proposals, upload-inferred schemas, or m
 
 ## LLM Provider Policy
 
-`backend/llm_providers.py` accepts built-in NVIDIA, custom OpenAI-compatible, Ollama, and local deterministic providers. NVIDIA GPT-OSS-20B uses the direct NVIDIA HTTP chat-completions adapter with `NVIDIA_API_KEY`, `NVIDIA_MODEL`, and `NVIDIA_BASE_URL`. Custom providers can still use the generic `LLM_PROVIDER`, `LLM_MODEL`, `LLM_API_KEY`, and `LLM_API_BASE` aliases. Providers that are missing credentials, unavailable, rate limited, timed out, network-blocked, or not yet adapter-backed fall back to deterministic SQL generation instead of failing startup.
+`backend/llm_providers.py` accepts built-in NVIDIA, custom OpenAI-compatible, Ollama, and local deterministic providers. The NVIDIA provider uses the direct NVIDIA HTTP chat-completions adapter with `NVIDIA_API_KEY`, `NVIDIA_MODEL`, and `NVIDIA_BASE_URL`. Custom providers can still use the generic `LLM_PROVIDER`, `LLM_MODEL`, `LLM_API_KEY`, and `LLM_API_BASE` aliases. Providers that are missing credentials, unavailable, rate limited, timed out, network-blocked, or not yet adapter-backed fall back to deterministic SQL generation instead of failing startup.
 
-Remote providers are called only from inside `EnterpriseSQLCopilot` after deterministic intent detection, entity extraction, schema linking, join discovery, and plan validation. Model output must be structured JSON and still passes planner alignment, read-only SQL validation, coverage, and confidence gating.
+The ordinary enterprise SQL path calls remote providers from inside `EnterpriseSQLCopilot` after deterministic intent detection, entity extraction, schema linking, join discovery, and plan validation. The separate generic Spider path can also use a provider when policy permits; private administrator scope omits it when remote use is blocked. Model output must be structured JSON and still passes planner alignment, read-only SQL validation, coverage, and confidence gating.
 
 ## Semantic Planning
 
@@ -182,3 +182,9 @@ The authenticated application metrics endpoint continues to provide dashboard tr
 Production requires HTTPS, `APP_ENV=production`, `AUTH_JWT_SECRET`, the exact `FRONTEND_ORIGIN`, and secure cookies. Reset-token delivery must be integrated with an email provider; production does not expose tokens by default.
 
 The built-in rate limiter is process-local, and SQLite targets local or single-node operation. Multi-worker or horizontally scaled deployment needs shared rate limiting and a shared transactional database.
+
+## Metrics ownership and generic fallback
+
+`GET /metrics` requires authentication. Ordinary users receive only their own public activity. Administrators may request `scope=all`, `public`, `private`, or `mine`; `mine` applies the administrator user ID. Query search/status filtering in the dashboard is client-side over returned trend rows.
+
+Unknown-table generic fallback may run locally for an administrator even when a low-confidence accidental private-table match was selected. A genuine private-schema anchor remains protected, and `PRIVATE_SCHEMA_ALLOW_REMOTE_LLM=0` omits the provider from generic retrieval. See [confidence and evaluation](confidence_and_evaluation.md) and [release notes](release_notes.md).

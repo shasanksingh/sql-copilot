@@ -310,3 +310,7 @@ $env:AUTH_EXPOSE_RESET_TOKEN="0"
 Production does not automatically allow localhost. Use HTTPS and set the exact deployed frontend origin.
 
 The built-in SQLite database and in-memory rate limiter target local or single-node deployments. Multi-instance production should use a shared transactional database and shared rate-limit store.
+
+## Production and current workspace
+
+Use the [Cloudflare and Oracle deployment runbook](cloudflare_oracle_deployment_guide.md) for production rather than exposing local development ports. The dashboard launcher pre-fills a Copilot question; submit it to generate SQL. Recent activity search/status controls filter loaded data, and regular-user metrics remain owner-scoped. See [the documentation index](README.md) and [release notes](release_notes.md).

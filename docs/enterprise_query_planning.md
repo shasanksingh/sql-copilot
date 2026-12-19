@@ -11,7 +11,7 @@ USER
 -> schema graph
 -> multi-hop join discovery
 -> query plan IR
--> optional NVIDIA GPT-OSS-20B assist
+-> optional NVIDIA model assist
 -> SQL validator
 -> coverage
 -> confidence
@@ -45,3 +45,8 @@ If validation fails, the model is skipped and the response is gated by determini
 
 Schema Studio changes rebuild metadata and reset the cached `EnterpriseSQLCopilot` instance. The refreshed graph, BM25/FAISS retrieval, table hints, default display columns, and relationship map become active without a backend restart.
 
+## Listings and projection matching
+
+Table-name terms and generic words such as data/details do not alone establish an explicit column request. The planner excludes table terms while matching projection hints. A single-table plan with no joins, filters, aggregates, grouping, ordering or limit that selects all table columns is normalized to `SELECT *`. Explicit projections and other operations retain their planned form. Cache namespace `enterprise-v20` prevents pre-fix plans from being reused.
+
+Current no-active-LLM scoring applies structural deductions after component scoring. See [confidence and evaluation](confidence_and_evaluation.md). An explicit grouped request such as `Count associate_assignments by assignment_status` is covered by release smoke checks; a natural-language variant must produce a correct aggregate or safe clarification rather than a detailed listing.

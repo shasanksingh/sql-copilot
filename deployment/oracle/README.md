@@ -54,3 +54,9 @@ curl -fsS https://sql-copilot-frontend.singhshasank50.workers.dev/health
 ```
 
 The second command travels through the Worker proxy. Then create a test account in the deployed UI and run one SQL prompt; the Settings page should report the NVIDIA provider as ready.
+
+## Existing production releases
+
+Current VM: `ubuntu@130.210.26.151`; repository: `/opt/sql-copilot`; HTTPS API: `https://api.130-210-26-151.nip.io`. The recovered workstation key is normally `%USERPROFILE%\.ssh\oracle-sql-copilot`; keep it outside the repository.
+
+For an existing service, follow the [current runbook](../../docs/cloudflare_oracle_deployment_guide.md): build from explicit tracked paths through `git archive`, test a candidate without production credentials/network, use SQLite online backups, preserve runtime/environment files, and replace only `flask_api` with `--no-deps --no-build`. Retain the old image for rollback and retry cold-start readiness. Do not include `deployment/oracle/runtime` in a Docker build context. Release evidence is in [release notes](../../docs/release_notes.md).

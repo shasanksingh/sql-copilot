@@ -76,3 +76,7 @@ The included dashboard shows request throughput, validation success, P95 latency
 3. Ensure the Grafana dashboard receives the `sql-copilot-api` Prometheus target as `UP`.
 4. Keep content redaction enabled unless a reviewed data policy permits richer traces.
 5. Rotate LangSmith, Grafana, and metrics credentials using the VM environment file and restart the affected containers.
+
+## Dashboard scope clarification
+
+`GET /metrics` is authenticated dashboard JSON, separate from `/observability/metrics`. Ordinary accounts receive only their own public records even when requesting all activity. Administrators may select all, public, private, or mine; mine filters by their authenticated user ID. Dashboard search/status controls operate locally on returned rows. A direct count reflects `fallback_used=false`, not proof that no model was called. See [the API reference](api_reference.md) and [confidence notes](confidence_and_evaluation.md).
