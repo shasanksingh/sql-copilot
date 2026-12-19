@@ -384,7 +384,7 @@ function SchemaGraphCanvas() {
   );
 
   return (
-    <Card className="flex h-[calc(100dvh-9.25rem)] min-h-[560px] flex-col overflow-hidden">
+    <Card className="flex h-[78dvh] min-h-[480px] flex-col overflow-hidden md:h-[calc(100dvh-9.25rem)] md:min-h-[560px]">
       <CardHeader className="flex shrink-0 flex-col gap-3">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-wrap items-center gap-2.5">
@@ -396,7 +396,7 @@ function SchemaGraphCanvas() {
             <Badge tone="indigo">{allRelationships.length} joins</Badge>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <div className="relative w-48">
+            <div className="relative w-full sm:w-48">
               <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
               <Input
                 value={search}
@@ -502,7 +502,7 @@ function SchemaGraphCanvas() {
             maskColor="rgba(2,6,23,.68)"
             pannable
             zoomable
-            className="!overflow-hidden !rounded-xl !border !border-slate-300/80 !bg-white/95 !shadow-lg dark:!border-white/15 dark:!bg-slate-950/90"
+            className="hidden sm:block !overflow-hidden !rounded-xl !border !border-slate-300/80 !bg-white/95 !shadow-lg dark:!border-white/15 dark:!bg-slate-950/90"
           />
           <Controls className="overflow-hidden rounded-lg border border-slate-200/80 bg-white/95 text-slate-950 dark:border-white/10 dark:bg-slate-950/90 dark:text-white" />
         </ReactFlow>
@@ -521,7 +521,7 @@ function SchemaGraphCanvas() {
               animate={{ opacity: 1, x: 0, scale: 1 }}
               exit={{ opacity: 0, x: 24, scale: 0.98 }}
               transition={{ type: "spring", stiffness: 360, damping: 30 }}
-              className="absolute right-3 top-3 z-20 flex max-h-[calc(100%-1.5rem)] w-80 max-w-[calc(100%-1.5rem)] flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white/95 shadow-2xl backdrop-blur-xl dark:border-cyan-300/30 dark:bg-slate-950/95"
+              className="absolute right-3 top-3 z-20 flex max-h-[calc(100%-1.5rem)] w-[calc(100%-1.5rem)] flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white/95 shadow-2xl backdrop-blur-xl dark:border-cyan-300/30 dark:bg-slate-950/95 sm:w-80"
             >
             <div className="h-1 bg-gradient-to-r from-cyan-400 via-sky-400 to-indigo-500" />
             <div className="flex items-start justify-between gap-2 border-b border-slate-200/80 p-3.5 dark:border-white/10">

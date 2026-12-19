@@ -82,7 +82,7 @@ export function Topbar() {
       <div className="relative min-w-0 max-w-xl flex-1">
         <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
         <Input
-          className="h-9 w-full cursor-pointer rounded-xl border-slate-200/90 bg-slate-50/90 pl-9 pr-16 text-xs transition hover:border-cyan-400/45 hover:bg-white focus:border-cyan-400 dark:border-white/10 dark:bg-white/[0.04] dark:hover:border-cyan-300/35 dark:hover:bg-white/[0.06]"
+          className="h-9 w-full cursor-pointer rounded-xl border-slate-200/90 bg-slate-50/90 pl-9 pr-3 text-xs transition hover:border-cyan-400/45 hover:bg-white focus:border-cyan-400 dark:border-white/10 dark:bg-white/[0.04] dark:hover:border-cyan-300/35 dark:hover:bg-white/[0.06] sm:pr-16"
           placeholder="Search tables, queries, plans, or jump to any page..."
           onFocus={() => setCommandPaletteOpen(true)}
           onClick={() => setCommandPaletteOpen(true)}

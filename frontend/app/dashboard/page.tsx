@@ -385,24 +385,24 @@ export default function DashboardPage() {
         )}
         actions={(
           <>
-            <Button variant="outline" className="h-10 px-3" onClick={() => setRelationshipsOpen(true)}>
+            <Button variant="outline" className="h-9 px-2.5 text-xs sm:h-10 sm:px-3 sm:text-sm" onClick={() => setRelationshipsOpen(true)}>
               <Icon3D icon={GitBranch} tone="cyan" size="xs" />
               Relationships
             </Button>
             <Link
               href="/copilot"
-              className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-slate-200/80 bg-white/80 px-3 text-sm font-medium text-slate-700 transition hover:bg-slate-100/80 hover:text-slate-950 dark:border-white/15 dark:bg-slate-900/70 dark:text-slate-200 dark:hover:bg-white/10 dark:hover:text-white"
+              className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border border-slate-200/80 bg-white/80 px-2.5 text-xs font-medium text-slate-700 transition hover:bg-slate-100/80 hover:text-slate-950 dark:border-white/15 dark:bg-slate-900/70 dark:text-slate-200 dark:hover:bg-white/10 dark:hover:text-white sm:h-10 sm:gap-2 sm:px-3 sm:text-sm"
             >
               <Icon3D icon={FileCode2} tone="emerald" size="xs" />
               Copilot
             </Link>
             <Button
               variant="outline"
-              className="h-10 px-3"
+              className="h-9 px-2.5 text-xs sm:h-10 sm:px-3 sm:text-sm"
               onClick={() => { void metricsQuery.refetch(); void schemaQuery.refetch(); }}
               disabled={!rangeHydrated || metricsQuery.isFetching || schemaQuery.isFetching}
             >
-              <RefreshCw className={`h-4 w-4 ${isRangeFetching ? "animate-spin" : ""}`} />
+              <RefreshCw className={`h-3.5 w-3.5 sm:h-4 sm:w-4 ${isRangeFetching ? "animate-spin" : ""}`} />
               Refresh
             </Button>
           </>

@@ -32,7 +32,7 @@ export function Toaster() {
   const dismissToast = useToastStore((state) => state.dismissToast);
 
   return (
-    <div className="pointer-events-none fixed bottom-4 right-4 z-50 flex w-[min(380px,calc(100vw-2rem))] flex-col gap-2">
+    <div className="pointer-events-none fixed inset-x-3 top-16 z-50 flex flex-col gap-2 sm:inset-x-auto sm:bottom-4 sm:right-4 sm:top-auto sm:w-[min(380px,calc(100vw-2rem))]">
       <AnimatePresence>
         {toasts.map((toast) => {
           const variant = toast.variant ?? "default";

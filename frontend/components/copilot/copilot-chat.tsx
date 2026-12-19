@@ -406,7 +406,7 @@ export function CopilotChat() {
                               {item.insights.target_language && item.insights.target_language !== "sql" ? <Badge tone="cyan">{langLabel}</Badge> : null}
                               {item.insights.cache_hit ? <Badge tone="slate">Saved answer</Badge> : null}
                             </div>
-                            <div className="flex items-center gap-1">
+                            <div className="ml-auto flex items-center gap-1">
                               <Button variant={isActive ? "subtle" : "ghost"} className="h-7 rounded-lg px-2 text-xs" onClick={() => setActiveResponse(item)} aria-label="Open decision trail" title="Inspect query review">
                                 <Sparkles className="h-3.5 w-3.5" />
                                 <span className="hidden sm:inline">Review</span>
@@ -599,16 +599,16 @@ export function CopilotChat() {
               ) : null}
             </div>
             <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+              <div className="hidden items-center gap-2 text-xs text-slate-500 dark:text-slate-400 sm:flex">
                 {voice.isListening ? "Voice stays on until you stop it. Completed speech sends automatically." : "Enter to generate · ↑ recall last · Ctrl+/ focus"}
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto sm:flex-nowrap">
                 <label className="sr-only" htmlFor="copilot-language">SQL language</label>
                 <select
                   id="copilot-language"
                   value={language}
                   onChange={(event) => setLanguage(event.target.value as SqlLanguage)}
-                  className="h-10 max-w-36 rounded-xl border border-slate-300 bg-white px-2.5 text-xs font-medium text-slate-800 outline-none transition focus:border-cyan-400 focus:ring-2 focus:ring-cyan-300/30 dark:border-white/15 dark:bg-slate-900 dark:text-slate-100"
+                  className="h-9 max-w-[8.5rem] flex-1 rounded-xl border border-slate-300 bg-white px-2.5 text-xs font-medium text-slate-800 outline-none transition focus:border-cyan-400 focus:ring-2 focus:ring-cyan-300/30 dark:border-white/15 dark:bg-slate-900 dark:text-slate-100 sm:h-10 sm:max-w-36 sm:flex-none"
                   aria-label="SQL language"
                 >
                   {SQL_LANGUAGES.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
@@ -616,7 +616,7 @@ export function CopilotChat() {
                 <Button
                   type="button"
                   variant="outline"
-                  className="h-10 px-3"
+                  className="h-9 shrink-0 whitespace-nowrap px-3 text-xs sm:h-10 sm:text-sm"
                   onClick={() => {
                     if (voice.isListening) voice.stop();
                     else if (!voice.start(query)) pushToast({ title: "Voice input is unavailable", description: "Use a current Chromium-based browser to dictate your question.", variant: "warning" });
@@ -627,8 +627,8 @@ export function CopilotChat() {
                   {voice.isListening ? <Square className="h-4 w-4 text-rose-400" /> : <Mic className="h-4 w-4" />}
                   {voice.isListening ? "Listening" : "Voice"}
                 </Button>
-                <Button onClick={() => submit()} disabled={mutation.isPending}>
-                  <Send className="h-4 w-4" />
+                <Button className="h-9 shrink-0 whitespace-nowrap px-3.5 text-xs sm:h-10 sm:px-4 sm:text-sm" onClick={() => submit()} disabled={mutation.isPending}>
+                  <Send className="h-4 w-4 shrink-0" />
                   {mutation.isPending ? "Generating" : language === "plsql" ? "Generate PL/SQL" : "Generate SQL"}
                 </Button>
               </div>
@@ -694,13 +694,13 @@ function Message({
     );
   }
   return (
-    <div className="flex items-start gap-2.5">
-      <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-400 to-sky-500 text-slate-950 shadow-[0_4px_14px_rgba(34,211,238,0.28)]">
+    <div className="flex items-start gap-2 sm:gap-2.5">
+      <div className="mt-0.5 hidden h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-400 to-sky-500 text-slate-950 shadow-[0_4px_14px_rgba(34,211,238,0.28)] sm:flex">
         {icon}
       </div>
       <div
         className={cn(
-          "min-w-0 flex-1 overflow-hidden break-words rounded-2xl rounded-tl-sm border border-slate-200/80 bg-white/95 p-3.5 text-sm text-slate-900 shadow-sm transition-all duration-200 dark:border-white/10 dark:bg-slate-900/65 dark:text-slate-100",
+          "min-w-0 flex-1 overflow-hidden break-words rounded-2xl border border-slate-200/80 bg-white/95 p-3 text-sm text-slate-900 shadow-sm transition-all duration-200 dark:border-white/10 dark:bg-slate-900/65 dark:text-slate-100 sm:rounded-tl-sm sm:p-3.5",
           active && "border-cyan-400/60 ring-1 ring-cyan-400/35 shadow-[0_0_26px_rgba(34,211,238,0.14)]"
         )}
       >
