@@ -197,3 +197,47 @@ def test_spider_rag_prefers_matching_entity_over_generic_details(tmp_path: Path)
     assert answer["llm_trace"]["active"] is False
     assert "Students" in answer["examples"][0]["sql_command"]
 
+
+def test_admin_scope_unknown_table_falls_back_to_spider_despite_low_conf_private_table(
+    tmp_path: Path, monkeypatch
+) -> None:
+    app_module = importlib.import_module("backend.app")
+    csv_path = tmp_path / "spider_students.csv"
+    csv_path.write_text(
+        "text_query,sql_command\n"
+        "\"List all the student details in reversed order.\",\"SELECT other_student_details FROM Students ORDER BY other_student_details DESC\"\n",
+        encoding="utf-8",
+    )
+
+    fake_result = SimpleNamespace(
+        clarification_required=True,
+        confidence=10,
+        selected_tables=["security_movement"],
+        selected_columns=[],
+        plan={"main_table": "security_movement", "selected_columns": []},
+        clarification_options=["Confirm how 'student' maps to the schema."],
+    )
+    fake_copilot = SimpleNamespace(run=lambda _query, user_id=None: fake_result)
+
+    monkeypatch.setattr(app_module, "get_enterprise_copilot", lambda admin=False: fake_copilot)
+    monkeypatch.setattr(app_module, "SPIDER_TEXT_SQL_FILE", csv_path)
+    monkeypatch.setattr(app_module, "spider_text_sql_rag", None)
+    monkeypatch.setattr(app_module, "PRIVATE_SCHEMA_ALLOW_REMOTE_LLM", False)
+    monkeypatch.setattr(
+        app_module,
+        "private_schema_catalog",
+        SimpleNamespace(enabled=True, tables=["security_movement", "custody_position"]),
+    )
+
+    result = app_module.generate_sql(
+        "show all student data",
+        app_module.SQLChatSession(),
+        admin_scope=True,
+    )
+
+    assert result["insights"]["generic_sql"] is True
+    assert result["insights"]["generic_mode"] == "spider_text_sql_rag"
+    assert result["sql"] == "SELECT * FROM Students;"
+    assert result["insights"]["llm_trace"]["active"] is False
+
+

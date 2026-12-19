@@ -1,9 +1,10 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import { AnimatePresence, motion } from "framer-motion";
 import Link from "next/link";
 import type { Route } from "next";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import ReactFlow, {
   Background,
   Controls,
@@ -76,11 +77,11 @@ function TableNode({ data }: NodeProps<TableNodeData>) {
   return (
     <div
       className={cn(
-        "group relative w-[224px] overflow-hidden rounded-2xl border bg-white/95 text-left shadow-[0_12px_28px_rgba(15,23,42,0.12)] backdrop-blur-md transition-all duration-200 dark:bg-slate-950/95 dark:shadow-[0_14px_34px_rgba(2,6,23,0.52)]",
+        "group relative w-[224px] overflow-hidden rounded-2xl border bg-white/95 text-left shadow-[0_12px_28px_rgba(15,23,42,0.12)] backdrop-blur-md transition-all duration-300 ease-out hover:-translate-y-0.5 hover:shadow-[0_16px_38px_rgba(34,211,238,0.2)] dark:bg-slate-950/95 dark:shadow-[0_14px_34px_rgba(2,6,23,0.52)]",
         data.selected
-          ? "border-cyan-400 ring-2 ring-cyan-400/60 shadow-[0_0_28px_rgba(34,211,238,0.35)]"
+          ? "scale-[1.03] border-cyan-400 ring-2 ring-cyan-400/60 shadow-[0_0_32px_rgba(34,211,238,0.4)]"
           : data.neighbor
-            ? "border-cyan-400/60 ring-1 ring-cyan-400/30"
+            ? "border-cyan-400/60 ring-1 ring-cyan-400/35 shadow-[0_0_18px_rgba(34,211,238,0.18)]"
             : data.highlighted
               ? "border-indigo-400/60"
               : "border-slate-300/80 hover:border-cyan-400/60 dark:border-white/15 dark:hover:border-cyan-300/50",
@@ -106,7 +107,8 @@ function TableNode({ data }: NodeProps<TableNodeData>) {
             {data.table}
           </span>
         </div>
-        <span className="shrink-0 rounded-full bg-white/80 px-1.5 py-0.5 text-[10px] font-semibold text-slate-700 dark:bg-slate-950/70 dark:text-cyan-200">
+        <span className="flex shrink-0 items-center gap-1 rounded-full bg-white/80 px-1.5 py-0.5 text-[10px] font-semibold text-slate-700 dark:bg-slate-950/70 dark:text-cyan-200">
+          {data.selected ? <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-cyan-400" /> : null}
           {data.colCount}
         </span>
       </div>
@@ -341,9 +343,19 @@ function SchemaGraphCanvas() {
     ]
   );
 
+  const lastTableSigRef = useRef<string>("");
+  const tablesSig = useMemo(() => [...tables].sort().join("|"), [tables]);
+
   useEffect(() => {
-    rebuildGraph(layoutMode, false);
-  }, [rebuildGraph, layoutMode]);
+    const schemaChanged = lastTableSigRef.current !== tablesSig;
+    lastTableSigRef.current = tablesSig;
+    rebuildGraph(layoutMode, schemaChanged);
+    if (schemaChanged && tables.length) {
+      window.requestAnimationFrame(() => {
+        fitView({ padding: 0.16, duration: 300 });
+      });
+    }
+  }, [fitView, layoutMode, rebuildGraph, tables.length, tablesSig]);
 
   const handleAutoLayout = () => {
     const nextMode: LayoutMode = layoutMode === "grid" ? "radial" : "grid";
@@ -485,7 +497,13 @@ function SchemaGraphCanvas() {
           className="bg-slate-100/70 dark:bg-slate-950/40"
         >
           <Background color="rgba(148,163,184,.22)" gap={24} />
-          <MiniMap nodeColor="#22d3ee" maskColor="rgba(15,23,42,.45)" pannable zoomable />
+          <MiniMap
+            nodeColor="#22d3ee"
+            maskColor="rgba(2,6,23,.68)"
+            pannable
+            zoomable
+            className="!overflow-hidden !rounded-xl !border !border-slate-300/80 !bg-white/95 !shadow-lg dark:!border-white/15 dark:!bg-slate-950/90"
+          />
           <Controls className="overflow-hidden rounded-lg border border-slate-200/80 bg-white/95 text-slate-950 dark:border-white/10 dark:bg-slate-950/90 dark:text-white" />
         </ReactFlow>
 
@@ -495,8 +513,16 @@ function SchemaGraphCanvas() {
           <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-cyan-400" />Selected join</span>
         </div>
 
-        {selectedTable ? (
-          <aside className="absolute right-3 top-3 z-20 flex max-h-[calc(100%-1.5rem)] w-80 max-w-[calc(100%-1.5rem)] flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white/95 shadow-2xl backdrop-blur-xl dark:border-cyan-300/30 dark:bg-slate-950/95">
+        <AnimatePresence>
+          {selectedTable ? (
+            <motion.aside
+              key={selectedTable}
+              initial={{ opacity: 0, x: 28, scale: 0.98 }}
+              animate={{ opacity: 1, x: 0, scale: 1 }}
+              exit={{ opacity: 0, x: 24, scale: 0.98 }}
+              transition={{ type: "spring", stiffness: 360, damping: 30 }}
+              className="absolute right-3 top-3 z-20 flex max-h-[calc(100%-1.5rem)] w-80 max-w-[calc(100%-1.5rem)] flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white/95 shadow-2xl backdrop-blur-xl dark:border-cyan-300/30 dark:bg-slate-950/95"
+            >
             <div className="h-1 bg-gradient-to-r from-cyan-400 via-sky-400 to-indigo-500" />
             <div className="flex items-start justify-between gap-2 border-b border-slate-200/80 p-3.5 dark:border-white/10">
               <div className="min-w-0">
@@ -573,12 +599,13 @@ function SchemaGraphCanvas() {
                 Ask Copilot
               </Link>
             </div>
-          </aside>
-        ) : (
-          <div className="pointer-events-none absolute bottom-3 left-1/2 z-10 hidden -translate-x-1/2 rounded-full border border-slate-200/80 bg-white/90 px-3 py-1 text-xs text-slate-600 shadow backdrop-blur dark:border-white/10 dark:bg-slate-950/90 dark:text-slate-300 lg:block">
-            Click a table card to inspect columns &amp; trace joins · Drag nodes to rearrange
-          </div>
-        )}
+            </motion.aside>
+          ) : (
+            <div className="pointer-events-none absolute bottom-3 left-1/2 z-10 hidden -translate-x-1/2 rounded-full border border-slate-200/80 bg-white/90 px-3 py-1 text-xs text-slate-600 shadow backdrop-blur dark:border-white/10 dark:bg-slate-950/90 dark:text-slate-300 lg:block">
+              Click a table card to inspect columns &amp; trace joins · Drag nodes to rearrange
+            </div>
+          )}
+        </AnimatePresence>
       </CardContent>
     </Card>
   );

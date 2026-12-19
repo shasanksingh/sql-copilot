@@ -11,7 +11,7 @@ const sizeClasses: Record<BrandMarkSize, string> = {
   lg: "h-11 w-11"
 };
 
-/** Custom SQL Copilot geometric mark matching app/icon.svg. */
+/** Custom SQL Copilot geometric mark matching app/icon.svg & public/favicon.svg. */
 export function BrandMark({
   size = "md",
   className
@@ -21,57 +21,40 @@ export function BrandMark({
 }) {
   const uid = useId().replace(/:/g, "");
   const bgId = `bm-bg-${uid}`;
-  const brandId = `bm-brand-${uid}`;
-  const edgeId = `bm-edge-${uid}`;
+  const innerId = `bm-inner-${uid}`;
 
   return (
     <span
       aria-hidden="true"
       className={cn(
-        "inline-flex shrink-0 items-center justify-center rounded-xl shadow-[0_8px_22px_rgba(34,211,238,0.22)] ring-1 ring-cyan-400/20",
+        "inline-flex shrink-0 items-center justify-center rounded-xl shadow-[0_8px_22px_rgba(56,189,248,0.28)]",
         sizeClasses[size],
         className
       )}
     >
       <svg viewBox="0 0 64 64" fill="none" className="h-full w-full rounded-[inherit]">
         <defs>
-          <linearGradient id={bgId} x1="6" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse">
-            <stop offset="0" stopColor="#0b152d" />
-            <stop offset="1" stopColor="#050914" />
-          </linearGradient>
-          <linearGradient id={brandId} x1="12" y1="10" x2="52" y2="54" gradientUnits="userSpaceOnUse">
-            <stop offset="0" stopColor="#22d3ee" />
-            <stop offset="0.52" stopColor="#38bdf8" />
+          <linearGradient id={bgId} x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+            <stop offset="0" stopColor="#06b6d4" />
+            <stop offset="0.52" stopColor="#3b82f6" />
             <stop offset="1" stopColor="#6366f1" />
           </linearGradient>
-          <linearGradient id={edgeId} x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
-            <stop offset="0" stopColor="#67e8f9" stopOpacity="0.72" />
-            <stop offset="1" stopColor="#818cf8" stopOpacity="0.48" />
+          <linearGradient id={innerId} x1="12" y1="10" x2="52" y2="54" gradientUnits="userSpaceOnUse">
+            <stop offset="0" stopColor="#0f172a" />
+            <stop offset="1" stopColor="#020617" />
           </linearGradient>
         </defs>
-        <rect x="2" y="2" width="60" height="60" rx="16" fill={`url(#${bgId})`} stroke={`url(#${edgeId})`} strokeWidth="2.5" />
-        <ellipse cx="29" cy="20" rx="14" ry="6" stroke={`url(#${brandId})`} strokeWidth="4.2" />
+        <rect x="2" y="2" width="60" height="60" rx="18" fill={`url(#${bgId})`} />
+        <rect x="8" y="8" width="48" height="48" rx="13" fill={`url(#${innerId})`} />
         <path
-          d="M15 20v12c0 3.314 6.268 6 14 6 2.95 0 5.688-.39 7.95-1.05"
-          stroke={`url(#${brandId})`}
-          strokeWidth="4.2"
-          strokeLinecap="round"
-        />
-        <path d="M43 20v8.5" stroke={`url(#${brandId})`} strokeWidth="4.2" strokeLinecap="round" />
-        <path
-          d="M15 32v12c0 3.314 6.268 6 14 6 3.5 0 6.7-.55 9.15-1.45"
-          stroke={`url(#${brandId})`}
-          strokeWidth="4.2"
-          strokeLinecap="round"
-        />
-        <path
-          d="M36 33l9 6.5-9 6.5"
-          stroke="#ecfeff"
-          strokeWidth="4.4"
+          d="M19 22l12 10-12 10"
+          stroke="#38bdf8"
+          strokeWidth="6.5"
           strokeLinecap="round"
           strokeLinejoin="round"
         />
-        <circle cx="48" cy="18" r="3.4" fill="#67e8f9" />
+        <path d="M34 42h12" stroke="#ffffff" strokeWidth="6.5" strokeLinecap="round" />
+        <circle cx="44" cy="22" r="4.5" fill="#67e8f9" />
       </svg>
     </span>
   );
@@ -96,7 +79,10 @@ export function BrandLogo({
             inverted ? "text-white" : "text-slate-950 dark:text-white"
           )}
         >
-          SQL <span className="bg-gradient-to-r from-cyan-500 to-indigo-500 bg-clip-text text-transparent dark:from-cyan-300 dark:to-indigo-300">Copilot</span>
+          SQL{" "}
+          <span className="bg-gradient-to-r from-cyan-500 to-indigo-500 bg-clip-text text-transparent dark:from-cyan-300 dark:to-indigo-300">
+            Copilot
+          </span>
         </div>
         <div
           className={cn(

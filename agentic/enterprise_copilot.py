@@ -47,7 +47,7 @@ except ImportError:  # pragma: no cover
 TokenSet = set[str]
 # Bump when planner semantics change so a formerly reviewed response cannot
 # outlive a schema/query-behaviour correction (for example SELECT * listings).
-QUERY_CACHE_VERSION = "enterprise-v19"
+QUERY_CACHE_VERSION = "enterprise-v20"
 
 
 def _tokens(text: str) -> list[str]:
@@ -1937,11 +1937,13 @@ class QueryPlannerAgent:
 
     def _explicit_requested_columns(self, table: str, entities: EntityExtraction) -> list[tuple[str, str]]:
         query_terms = set(entities.raw_terms) | set(entities.canonical_terms)
+        table_words = _tokens(table.replace("_", " "))
+        table_terms = set(table_words) | {_singular(tok) for tok in table_words} | set(_tokens(table))
         selected: list[str] = []
         for column in self.graph.column_order.get(table, []):
             phrases = {column, column.replace("_", " ")}
             phrases.update(self.column_hints.get(table, {}).get(column, set()))
-            if any(self._phrase_terms_match(phrase, query_terms) for phrase in phrases):
+            if any(self._phrase_terms_match(phrase, query_terms, excluded_terms=table_terms) for phrase in phrases):
                 selected.append(column)
 
         if "name" in query_terms:
@@ -1951,13 +1953,22 @@ class QueryPlannerAgent:
 
         return [(table, column) for column in selected if column in self.graph.columns.get(table, set())]
 
-    def _phrase_terms_match(self, phrase: str, query_terms: set[str]) -> bool:
+    def _phrase_terms_match(
+        self,
+        phrase: str,
+        query_terms: set[str],
+        *,
+        excluded_terms: set[str] | None = None,
+    ) -> bool:
         terms = set(_tokens(phrase))
         if not terms:
             return False
+        informative = terms - (excluded_terms or set())
+        if not informative:
+            return False
         if len(terms) == 1:
             term = next(iter(terms))
-            return term in query_terms and term not in {"id", "active", "inactive", "completed", "open"}
+            return term in query_terms and term not in {"id", "active", "inactive", "completed", "open", "data", "details", "detail", "info", "all"}
         return terms.issubset(query_terms)
 
     def _concise_display_columns(self, table: str, entities: EntityExtraction) -> list[tuple[str, str]]:
@@ -4663,6 +4674,21 @@ class EnterpriseSQLCopilot:
             "join_diagnostics": getattr(self.join_agent, "last_diagnostics", {}),
         })
         stage_started = time.perf_counter()
+        if (
+            plan
+            and not plan.select_all
+            and not plan.joins
+            and not plan.filters
+            and not plan.aggregations
+            and not plan.group_by
+            and not plan.order_by
+            and not plan.limit
+        ):
+            table_cols = self.graph.column_order.get(plan.main_table, [])
+            selected_main_cols = {col for tbl, col in plan.selected_columns if tbl == plan.main_table}
+            if table_cols and len(selected_main_cols) >= len(table_cols):
+                plan.select_all = True
+                plan.selected_columns = []
         deterministic_sql = self.sql_agent.generate(plan) if plan else "The schema does not have enough information to answer this query."
         deterministic_alignment = self.sql_agent.last_alignment if plan else {"aligned": False, "critical_mismatches": ["missing_plan"]}
         sql, alignment_report, llm_trace = self._generate_sql_with_optional_llm(

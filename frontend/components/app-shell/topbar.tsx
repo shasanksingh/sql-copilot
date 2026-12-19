@@ -8,8 +8,6 @@ import {
   Bell,
   CheckCheck,
   CheckCircle2,
-  ChevronDown,
-  Compass,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -24,7 +22,6 @@ import { Input } from "@/components/ui/input";
 import { useCopilotStore } from "@/features/store/use-copilot-store";
 import { useAuth } from "@/features/auth/auth-provider";
 import { usePathname, useRouter } from "next/navigation";
-import { Icon3D } from "@/components/ui/icon-3d";
 import { navItems } from "./sidebar";
 
 export function Topbar() {
@@ -48,7 +45,6 @@ export function Topbar() {
   };
 
   const currentPage = navItems.find((item) => pathname === item.href || pathname.startsWith(`${item.href}/`));
-  const availableNavItems = navItems.filter((item) => !item.admin || user?.role === "admin");
 
   const notifications = history
     .slice()
@@ -81,63 +77,24 @@ export function Topbar() {
         </span>
       </div>
 
-      <div className="relative mx-auto min-w-0 max-w-md flex-1">
+      <div className="hidden h-5 w-px shrink-0 bg-slate-200 dark:bg-white/10 lg:block" />
+
+      <div className="relative min-w-0 max-w-xl flex-1">
         <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
         <Input
-          className="h-8 cursor-pointer rounded-lg border-slate-200/90 bg-slate-50/90 pl-8 pr-14 text-xs transition hover:border-cyan-400/40 dark:border-white/10 dark:bg-white/[0.04] dark:hover:border-cyan-300/30"
-          placeholder="Search or jump to..."
+          className="h-9 w-full cursor-pointer rounded-xl border-slate-200/90 bg-slate-50/90 pl-9 pr-16 text-xs transition hover:border-cyan-400/45 hover:bg-white focus:border-cyan-400 dark:border-white/10 dark:bg-white/[0.04] dark:hover:border-cyan-300/35 dark:hover:bg-white/[0.06]"
+          placeholder="Search tables, queries, plans, or jump to any page..."
           onFocus={() => setCommandPaletteOpen(true)}
           onClick={() => setCommandPaletteOpen(true)}
           aria-label="Open command search"
           readOnly
         />
-        <kbd className="pointer-events-none absolute right-2 top-1/2 hidden -translate-y-1/2 items-center rounded border border-slate-300/80 bg-white px-1.5 py-0.5 font-mono text-[10px] font-medium text-slate-500 dark:border-white/15 dark:bg-slate-900 dark:text-slate-300 sm:inline-flex">
+        <kbd className="pointer-events-none absolute right-2.5 top-1/2 hidden -translate-y-1/2 items-center rounded-md border border-slate-300/80 bg-white px-1.5 py-0.5 font-mono text-[10px] font-medium text-slate-500 shadow-sm dark:border-white/15 dark:bg-slate-900 dark:text-slate-300 sm:inline-flex">
           Ctrl K
         </kbd>
       </div>
 
-      <div className="flex shrink-0 items-center gap-1.5">
-        <DropdownMenu.Root>
-          <DropdownMenu.Trigger asChild>
-            <Button variant="outline" className="hidden h-8 gap-1.5 rounded-lg px-2.5 text-xs md:inline-flex" aria-label="Jump to workspace page">
-              <Compass className="h-3.5 w-3.5 text-cyan-600 dark:text-cyan-300" />
-              <span className="hidden xl:inline">Pages</span>
-              <ChevronDown className="h-3 w-3 opacity-65" />
-            </Button>
-          </DropdownMenu.Trigger>
-          <DropdownMenu.Portal>
-            <DropdownMenu.Content
-              align="end"
-              sideOffset={8}
-              className="z-50 w-64 rounded-xl border border-slate-200/80 bg-white/95 p-2 shadow-2xl backdrop-blur-xl dark:border-white/10 dark:bg-slate-950/95"
-            >
-              <div className="px-2 pb-2 pt-1 text-[10px] font-semibold uppercase tracking-normal text-slate-500">
-                Workspace
-              </div>
-              {availableNavItems.map((item) => {
-                const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
-                return (
-                  <DropdownMenu.Item key={item.href} asChild>
-                    <Link
-                      href={item.href}
-                      className={[
-                        "group flex h-9 items-center gap-2.5 rounded-lg px-2 text-xs font-medium outline-none transition",
-                        active
-                          ? "bg-cyan-500/15 text-cyan-800 ring-1 ring-cyan-400/25 dark:text-cyan-100"
-                          : "text-slate-600 hover:bg-slate-900/[0.06] hover:text-slate-950 focus:bg-slate-900/[0.06] dark:text-slate-300 dark:hover:bg-white/10 dark:hover:text-white dark:focus:bg-white/10"
-                      ].join(" ")}
-                      aria-current={active ? "page" : undefined}
-                    >
-                      <Icon3D icon={item.icon} tone={active ? item.tone : "slate"} size="xs" />
-                      <span className="min-w-0 flex-1 truncate">{item.label}</span>
-                    </Link>
-                  </DropdownMenu.Item>
-                );
-              })}
-            </DropdownMenu.Content>
-          </DropdownMenu.Portal>
-        </DropdownMenu.Root>
-
+      <div className="ml-auto flex shrink-0 items-center gap-1.5">
         <Button
           variant="outline"
           className="h-8 w-8 rounded-lg px-0"

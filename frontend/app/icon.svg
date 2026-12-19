@@ -1,26 +1,19 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
   <defs>
-    <linearGradient id="bg" x1="6" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#0b152d"/>
-      <stop offset="1" stop-color="#050914"/>
-    </linearGradient>
-    <linearGradient id="brand" x1="12" y1="10" x2="52" y2="54" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#22d3ee"/>
-      <stop offset="0.52" stop-color="#38bdf8"/>
+    <linearGradient id="sq-bg" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#06b6d4"/>
+      <stop offset="0.52" stop-color="#3b82f6"/>
       <stop offset="1" stop-color="#6366f1"/>
     </linearGradient>
-    <linearGradient id="edge" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#67e8f9" stop-opacity="0.7"/>
-      <stop offset="1" stop-color="#818cf8" stop-opacity="0.45"/>
+    <linearGradient id="sq-inner" x1="12" y1="10" x2="52" y2="54" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#0f172a"/>
+      <stop offset="1" stop-color="#020617"/>
     </linearGradient>
   </defs>
-  <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#bg)" stroke="url(#edge)" stroke-width="2.5"/>
-  <!-- Stylized stacked data cylinder (left/center) -->
-  <ellipse cx="29" cy="20" rx="14" ry="6" stroke="url(#brand)" stroke-width="4.2"/>
-  <path d="M15 20v12c0 3.314 6.268 6 14 6 2.95 0 5.688-.39 7.95-1.05" stroke="url(#brand)" stroke-width="4.2" stroke-linecap="round"/>
-  <path d="M43 20v8.5" stroke="url(#brand)" stroke-width="4.2" stroke-linecap="round"/>
-  <path d="M15 32v12c0 3.314 6.268 6 14 6 3.5 0 6.7-.55 9.15-1.45" stroke="url(#brand)" stroke-width="4.2" stroke-linecap="round"/>
-  <!-- Terminal chevron / query spark -->
-  <path d="M36 33l9 6.5-9 6.5" stroke="#ecfeff" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="48" cy="18" r="3.4" fill="#67e8f9"/>
+  <rect x="2" y="2" width="60" height="60" rx="18" fill="url(#sq-bg)"/>
+  <rect x="8" y="8" width="48" height="48" rx="13" fill="url(#sq-inner)"/>
+  <!-- Bold SQL prompt chevron + query cursor (razor-sharp at 16px) -->
+  <path d="M19 22l12 10-12 10" stroke="#38bdf8" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M34 42h12" stroke="#ffffff" stroke-width="6.5" stroke-linecap="round"/>
+  <circle cx="44" cy="22" r="4.5" fill="#67e8f9"/>
 </svg>

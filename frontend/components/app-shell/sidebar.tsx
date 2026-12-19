@@ -1,5 +1,6 @@
 "use client";
 
+import { AnimatePresence, motion } from "framer-motion";
 import type { Route } from "next";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -61,6 +62,15 @@ const iconAccentByTone: Record<Icon3DTone, string> = {
   slate: "text-slate-600 bg-slate-500/10 border-slate-400/20 dark:text-slate-300 dark:bg-slate-400/10 dark:border-white/15"
 };
 
+const dotColorByTone: Record<Icon3DTone, string> = {
+  cyan: "bg-cyan-400",
+  indigo: "bg-indigo-400",
+  amber: "bg-amber-400",
+  emerald: "bg-emerald-400",
+  rose: "bg-rose-400",
+  slate: "bg-slate-400"
+};
+
 const groupLabels: Array<{ key: NavItem["group"]; label: string }> = [
   { key: "workspace", label: "Workspace" },
   { key: "schema", label: "Schema" },
@@ -68,13 +78,15 @@ const groupLabels: Array<{ key: NavItem["group"]; label: string }> = [
   { key: "system", label: "System" }
 ];
 
+type TooltipState = { label: string; group: string; tone: Icon3DTone; top: number };
+
 export function Sidebar({ mobile = false }: { mobile?: boolean }) {
   const { user } = useAuth();
   const pathname = usePathname();
   const collapsed = useCopilotStore((state) => state.sidebarCollapsed);
   const setMobileSidebarOpen = useCopilotStore((state) => state.setMobileSidebarOpen);
   const setCollapsed = useCopilotStore((state) => state.setSidebarCollapsed);
-  const [tooltip, setTooltip] = useState<{ label: string; top: number } | null>(null);
+  const [tooltip, setTooltip] = useState<TooltipState | null>(null);
 
   const compact = collapsed && !mobile;
   const visibleItems = navItems.filter((item) => !item.admin || user?.role === "admin");
@@ -87,6 +99,8 @@ export function Sidebar({ mobile = false }: { mobile?: boolean }) {
         compact ? "w-20" : "w-72"
       )}
     >
+      <div className="pointer-events-none absolute inset-y-0 right-0 w-px bg-gradient-to-b from-cyan-400/20 via-indigo-400/15 to-transparent" />
+
       <div
         className={cn(
           "flex h-14 shrink-0 items-center border-b border-slate-200/80 dark:border-white/10",
@@ -102,7 +116,7 @@ export function Sidebar({ mobile = false }: { mobile?: boolean }) {
             }}
             aria-label="Expand sidebar"
             title="Expand sidebar"
-            className="group flex h-9 w-9 items-center justify-center rounded-xl transition hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+            className="group flex h-9 w-9 items-center justify-center rounded-xl transition-all duration-200 hover:scale-110 hover:shadow-[0_0_24px_rgba(34,211,238,0.4)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
           >
             <BrandMark size="md" />
           </button>
@@ -149,7 +163,7 @@ export function Sidebar({ mobile = false }: { mobile?: boolean }) {
                   {group.label}
                 </div>
               ) : (
-                <div className="mx-auto my-1 h-px w-8 bg-slate-200 dark:bg-white/10" />
+                <div className="mx-auto my-1.5 h-px w-8 bg-gradient-to-r from-transparent via-cyan-400/35 to-transparent" />
               )}
               {items.map((item) => {
                 const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
@@ -165,44 +179,69 @@ export function Sidebar({ mobile = false }: { mobile?: boolean }) {
                     onMouseEnter={(event) => {
                       if (!compact) return;
                       const rect = event.currentTarget.getBoundingClientRect();
-                      setTooltip({ label: item.label, top: rect.top + rect.height / 2 });
+                      setTooltip({ label: item.label, group: group.label, tone: item.tone, top: rect.top + rect.height / 2 });
                     }}
                     onMouseLeave={() => setTooltip(null)}
                     onFocus={(event) => {
                       if (!compact) return;
                       const rect = event.currentTarget.getBoundingClientRect();
-                      setTooltip({ label: item.label, top: rect.top + rect.height / 2 });
+                      setTooltip({ label: item.label, group: group.label, tone: item.tone, top: rect.top + rect.height / 2 });
                     }}
                     onBlur={() => setTooltip(null)}
                     className={cn(
-                      "group relative flex h-10 items-center rounded-xl text-sm font-medium transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/60",
+                      "group relative flex h-10 items-center rounded-xl text-sm font-medium transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/60",
                       compact ? "justify-center px-0" : "gap-3 px-2.5",
                       active
-                        ? "bg-gradient-to-r from-cyan-500/15 via-sky-500/10 to-indigo-500/5 text-cyan-800 ring-1 ring-cyan-400/30 dark:from-cyan-400/15 dark:via-sky-400/10 dark:to-transparent dark:text-cyan-100"
+                        ? "text-cyan-800 dark:text-cyan-100"
                         : "text-slate-600 hover:bg-slate-100 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-white/[0.06] dark:hover:text-white"
                     )}
                     aria-label={item.label}
                     aria-current={active ? "page" : undefined}
-                    title={compact ? item.label : undefined}
                   >
-                    {active && !compact ? (
-                      <span className="absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-gradient-to-b from-cyan-400 to-indigo-500" />
+                    {active ? (
+                      <motion.span
+                        layoutId="sidebar-active-pill"
+                        transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                        className={cn(
+                          "pointer-events-none absolute inset-0 rounded-xl bg-gradient-to-r from-cyan-500/15 via-sky-500/10 to-indigo-500/5 ring-1 ring-cyan-400/35 dark:from-cyan-400/20 dark:via-sky-400/10 dark:to-indigo-500/10",
+                          compact && "shadow-[0_0_22px_rgba(34,211,238,0.28)]"
+                        )}
+                      />
                     ) : null}
                     {active ? (
-                      <Icon3D icon={ItemIcon} tone={item.tone} size={compact ? "sm" : "xs"} />
-                    ) : (
-                      <span
-                        aria-hidden="true"
+                      <motion.span
+                        layoutId="sidebar-active-bar"
+                        transition={{ type: "spring", stiffness: 420, damping: 32 }}
                         className={cn(
-                          "inline-flex shrink-0 items-center justify-center rounded-lg border transition-transform duration-150 group-hover:scale-105",
-                          compact ? "h-8 w-8" : "h-7 w-7",
-                          iconAccentByTone[item.tone]
+                          "absolute top-2 bottom-2 w-1 rounded-r-full bg-gradient-to-b from-cyan-400 to-indigo-500",
+                          compact ? "-left-2.5" : "left-0"
                         )}
-                      >
-                        <ItemIcon className={compact ? "h-4 w-4" : "h-3.5 w-3.5"} strokeWidth={2.1} />
-                      </span>
-                    )}
-                    {!compact ? <span className="truncate">{item.label}</span> : null}
+                      />
+                    ) : null}
+                    <span
+                      className={cn(
+                        "relative z-10 inline-flex shrink-0 items-center justify-center transition-all duration-200",
+                        compact && "group-hover:-translate-y-0.5 group-hover:scale-110"
+                      )}
+                    >
+                      {active ? (
+                        <Icon3D icon={ItemIcon} tone={item.tone} size={compact ? "sm" : "xs"} />
+                      ) : (
+                        <span
+                          aria-hidden="true"
+                          className={cn(
+                            "inline-flex shrink-0 items-center justify-center rounded-lg border transition-all duration-200",
+                            compact
+                              ? "h-8 w-8 group-hover:border-cyan-400/50 group-hover:shadow-[0_0_16px_rgba(34,211,238,0.25)]"
+                              : "h-7 w-7 group-hover:scale-105",
+                            iconAccentByTone[item.tone]
+                          )}
+                        >
+                          <ItemIcon className={compact ? "h-4 w-4" : "h-3.5 w-3.5"} strokeWidth={2.1} />
+                        </span>
+                      )}
+                    </span>
+                    {!compact ? <span className="relative z-10 truncate">{item.label}</span> : null}
                   </Link>
                 );
               })}
@@ -215,7 +254,7 @@ export function Sidebar({ mobile = false }: { mobile?: boolean }) {
         <div className="shrink-0 border-t border-slate-200/80 p-2.5 dark:border-white/10">
           <Button
             variant="outline"
-            className="h-9 w-full rounded-xl px-0"
+            className="group h-9 w-full rounded-xl border-cyan-400/25 px-0 transition-all duration-200 hover:border-cyan-400/60 hover:bg-cyan-500/10 hover:shadow-[0_0_18px_rgba(34,211,238,0.2)]"
             onClick={() => {
               setTooltip(null);
               setCollapsed(false);
@@ -223,19 +262,37 @@ export function Sidebar({ mobile = false }: { mobile?: boolean }) {
             aria-label="Open navigation panel"
             title="Expand sidebar"
           >
-            <PanelLeftOpen className="h-4 w-4" />
+            <PanelLeftOpen className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-cyan-500 dark:group-hover:text-cyan-300" />
           </Button>
         </div>
       ) : null}
 
-      {compact && tooltip ? (
-        <div
-          className="pointer-events-none fixed left-[5.5rem] z-[60] -translate-y-1/2 whitespace-nowrap rounded-lg border border-cyan-400/30 bg-slate-950/95 px-2.5 py-1.5 text-xs font-medium text-cyan-50 shadow-xl"
-          style={{ top: tooltip.top }}
-        >
-          {tooltip.label}
-        </div>
-      ) : null}
+      <AnimatePresence>
+        {compact && tooltip ? (
+          <motion.div
+            key={tooltip.label}
+            initial={{ opacity: 0, x: -8, scale: 0.94 }}
+            animate={{ opacity: 1, x: 0, scale: 1 }}
+            exit={{ opacity: 0, x: -6, scale: 0.96 }}
+            transition={{ type: "spring", stiffness: 460, damping: 30 }}
+            className="pointer-events-none fixed left-[5.5rem] z-[60] -translate-y-1/2 whitespace-nowrap rounded-xl border border-cyan-400/35 bg-slate-950/95 px-3 py-2 text-left text-cyan-50 shadow-[0_14px_34px_rgba(2,6,23,0.55),0_0_20px_rgba(34,211,238,0.18)] backdrop-blur-xl"
+            style={{ top: tooltip.top }}
+          >
+            <span className="absolute -left-1.5 top-1/2 h-2.5 w-2.5 -translate-y-1/2 rotate-45 border-b border-l border-cyan-400/35 bg-slate-950" />
+            <div className="flex items-center gap-2">
+              <span className={cn("h-2 w-2 rounded-full", dotColorByTone[tooltip.tone])} />
+              <div>
+                <div className="text-[9px] font-semibold uppercase tracking-[0.14em] text-cyan-300/80">
+                  {tooltip.group}
+                </div>
+                <div className="text-xs font-semibold leading-tight text-white">
+                  {tooltip.label}
+                </div>
+              </div>
+            </div>
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
     </aside>
   );
 }

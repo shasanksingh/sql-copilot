@@ -2,6 +2,7 @@
 
 import * as Dialog from "@radix-ui/react-dialog";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { motion } from "framer-motion";
 import {
   ArrowUpRight,
   Bot,
@@ -464,17 +465,40 @@ export default function DashboardPage() {
           </CardContent>
         </Card>
       ) : null}
-      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-        {stats.map((item) => (
-          <MetricButtonCard
+      <motion.div
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.35, ease: "easeOut" }}
+        className="grid gap-3 md:grid-cols-2 xl:grid-cols-4"
+      >
+        {stats.map((item, idx) => (
+          <motion.div
             key={item.key}
-            metric={item}
-            isLoading={isDashboardLoading}
-            onOpen={() => setActiveMetricKey(item.key)}
-          />
+            initial={{ opacity: 0, y: 14 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.32, delay: idx * 0.05, ease: "easeOut" }}
+            className="grid"
+          >
+            <MetricButtonCard
+              metric={item}
+              isLoading={isDashboardLoading}
+              onOpen={() => setActiveMetricKey(item.key)}
+            />
+          </motion.div>
         ))}
-      </div>
-      <div className="mt-3 grid gap-3 xl:grid-cols-[minmax(0,1fr)_380px]">
+      </motion.div>
+      <SchemaMarquee
+        tables={schemaQuery.data?.tables ?? []}
+        relationshipCount={relationshipCount}
+        successRate={percent(rangeMetrics.successRate)}
+        eventCount={filteredTrend.length}
+      />
+      <motion.div
+        initial={{ opacity: 0, y: 16 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.4, delay: 0.14, ease: "easeOut" }}
+        className="mt-3 grid gap-3 xl:grid-cols-[minmax(0,1fr)_380px]"
+      >
         <div className="space-y-3">
           <RangeFilterBar
             selectedRange={selectedRange}
@@ -519,7 +543,7 @@ export default function DashboardPage() {
             ) : null}
           </CardContent>
         </Card>
-      </div>
+      </motion.div>
       <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {schemaStats.map((item) => (
           <CompactMetricButton
@@ -695,9 +719,82 @@ function MetricButtonCard({ metric, isLoading, onOpen }: { metric: DashboardMetr
       </div>
       <div className="flex items-center justify-between border-t border-slate-200/80 px-4 py-1.5 text-xs text-slate-500 dark:border-white/10">
         <span>Details</span>
-        <ArrowUpRight className="h-3.5 w-3.5 transition group-hover:text-cyan-100" />
+        <ArrowUpRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-cyan-500 dark:group-hover:text-cyan-300" />
       </div>
+      <span className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] origin-left scale-x-0 bg-gradient-to-r from-cyan-400 via-sky-400 to-indigo-500 transition-transform duration-300 group-hover:scale-x-100" />
     </button>
+  );
+}
+
+function SchemaMarquee({
+  tables,
+  relationshipCount,
+  successRate,
+  eventCount
+}: {
+  tables: string[];
+  relationshipCount: number;
+  successRate: string;
+  eventCount: number;
+}) {
+  const items = [
+    ...tables.slice(0, 14).map((table) => ({
+      key: `tbl-${table}`,
+      label: table.replace(/_/g, " "),
+      meta: "Query table",
+      href: `/copilot?q=${encodeURIComponent(`List ${table.replace(/_/g, " ")}`)}` as Route,
+      tone: "cyan" as const
+    })),
+    {
+      key: "stat-joins",
+      label: `${relationshipCount} schema joins`,
+      meta: "Graph map",
+      href: "/schema-graph" as Route,
+      tone: "indigo" as const
+    },
+    {
+      key: "stat-success",
+      label: `${successRate} validated`,
+      meta: `${eventCount} events`,
+      href: "/copilot" as Route,
+      tone: "emerald" as const
+    }
+  ];
+
+  if (!items.length) return null;
+  const doubled = [...items, ...items];
+
+  return (
+    <div className="marquee-viewport relative mt-3 overflow-hidden rounded-xl border border-slate-200/80 bg-white/75 py-2 backdrop-blur-xl dark:border-white/10 dark:bg-slate-950/55">
+      <div className="flex items-center gap-2 px-3">
+        <span className="relative z-10 inline-flex shrink-0 items-center gap-1.5 rounded-full border border-cyan-400/30 bg-cyan-500/10 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-cyan-800 dark:text-cyan-200">
+          <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-cyan-400" />
+          Live catalog
+        </span>
+        <div className="marquee-fade-mask min-w-0 flex-1 overflow-hidden">
+          <div className="marquee-track gap-2">
+            {doubled.map((item, idx) => (
+              <Link
+                key={`${item.key}-${idx}`}
+                href={item.href}
+                className={cn(
+                  "inline-flex shrink-0 items-center gap-2 rounded-full border px-3 py-1 text-xs font-medium capitalize transition-all hover:scale-[1.03]",
+                  item.tone === "emerald"
+                    ? "border-emerald-400/25 bg-emerald-500/10 text-emerald-800 hover:border-emerald-400/60 dark:text-emerald-200"
+                    : item.tone === "indigo"
+                      ? "border-indigo-400/25 bg-indigo-500/10 text-indigo-800 hover:border-indigo-400/60 dark:text-indigo-200"
+                      : "border-slate-200/90 bg-slate-50/90 text-slate-700 hover:border-cyan-400/50 hover:text-cyan-800 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-200 dark:hover:border-cyan-300/40 dark:hover:text-cyan-100"
+                )}
+              >
+                <Database className="h-3 w-3 shrink-0 opacity-70" />
+                <span>{item.label}</span>
+                <span className="text-[10px] font-normal lowercase opacity-60">{item.meta}</span>
+              </Link>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
   );
 }
 

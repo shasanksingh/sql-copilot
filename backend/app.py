@@ -4093,9 +4093,11 @@ def generate_sql(
     result = copilot.run(normalised or user_query, user_id=user_id)
     generic_result = None
     private_blocked = bool(admin_scope and private_schema_catalog.enabled and not PRIVATE_SCHEMA_ALLOW_REMOTE_LLM)
+    mentions_selected = _query_mentions_selected_schema(user_query, result)
     uses_private_anchor = bool(
         private_blocked
-        and set(result.selected_tables or []) & set(private_schema_catalog.tables)
+        and (set(result.selected_tables or []) & set(private_schema_catalog.tables))
+        and (mentions_selected or result.confidence >= CONFIDENCE_THRESHOLD)
     )
     if not uses_private_anchor:
         generic_result = _spider_generic_sql_response(

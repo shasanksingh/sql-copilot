@@ -302,9 +302,9 @@ export function CopilotChat() {
 
   return (
     <div className={activeResponse ? "grid min-w-0 gap-3 xl:h-[calc(100dvh-9.25rem)] xl:grid-cols-[minmax(0,1fr)_395px] 2xl:grid-cols-[minmax(0,1fr)_420px]" : "grid min-w-0 gap-3 xl:h-[calc(100dvh-9.25rem)]"}>
-      <Card className="relative flex min-h-0 min-w-0 flex-col overflow-visible xl:h-full xl:overflow-hidden">
+      <Card className="relative flex min-h-0 min-w-0 flex-col overflow-visible border-slate-200/80 shadow-[0_12px_34px_rgba(15,23,42,0.06)] dark:border-white/10 dark:shadow-[0_18px_48px_rgba(2,6,23,0.42)] xl:h-full xl:overflow-hidden">
         <div className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-cyan-400 via-sky-400 to-indigo-500 opacity-90" />
-        <CardHeader className="flex shrink-0 flex-col gap-2.5 px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:px-4">
+        <CardHeader className="flex shrink-0 flex-col gap-2.5 border-b border-slate-200/70 bg-gradient-to-r from-cyan-500/[0.04] via-transparent to-indigo-500/[0.04] px-3 py-2.5 dark:border-white/10 sm:flex-row sm:items-center sm:justify-between sm:px-4">
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-cyan-400 to-indigo-500 text-slate-950 shadow-sm">
               <Bot className="h-4 w-4" />
@@ -386,7 +386,13 @@ export function CopilotChat() {
                     const spiderUsed = Boolean(item.insights.spider_examples?.length);
 
                     return (
-                      <motion.div key={`${index}-${item.query}-${item.insights.confidence}`} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="space-y-2.5">
+                      <motion.div
+                        key={`${index}-${item.query}-${item.insights.confidence}`}
+                        initial={{ opacity: 0, y: 12, scale: 0.99 }}
+                        animate={{ opacity: 1, y: 0, scale: 1 }}
+                        transition={{ type: "spring", stiffness: 360, damping: 30 }}
+                        className="space-y-3"
+                      >
                         <Message icon={<UserRound className="h-3.5 w-3.5" />} tone="user">{item.query}</Message>
                         <Message icon={<Bot className="h-3.5 w-3.5" />} tone="assistant" active={isActive}>
                           <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
@@ -556,18 +562,18 @@ export function CopilotChat() {
           </div>
 
           <div className="sticky bottom-0 shrink-0 border-t border-slate-200/80 bg-white/95 p-3 backdrop-blur-xl dark:border-white/10 dark:bg-slate-950/95">
-            <div className="mb-2 flex max-w-full gap-1.5 overflow-x-auto pb-1 scrollbar-thin">
+            <div className="pill-fade-mask mb-2 flex max-w-full gap-1.5 overflow-x-auto pb-1 pr-6 scrollbar-thin">
               {suggestions.map((item) => (
-                <Button key={item} variant="outline" className="h-7 shrink-0 rounded-full px-3 text-xs font-medium" onClick={() => submit(item)} disabled={mutation.isPending}>
+                <Button key={item} variant="outline" className="h-7 shrink-0 rounded-full border-slate-200/90 px-3 text-xs font-medium transition hover:-translate-y-px hover:border-cyan-400/50 hover:bg-cyan-500/10 dark:border-white/10" onClick={() => submit(item)} disabled={mutation.isPending}>
                   <Sparkles className="h-3 w-3 text-cyan-500" />
                   {item}
                 </Button>
               ))}
             </div>
-            <div className="relative">
+            <div className="relative rounded-2xl border border-slate-200/90 bg-slate-50/70 transition-all focus-within:border-cyan-400/60 focus-within:bg-white focus-within:ring-2 focus-within:ring-cyan-400/20 dark:border-white/10 dark:bg-slate-900/50 dark:focus-within:border-cyan-400/50 dark:focus-within:bg-slate-900/80">
               <Textarea
                 ref={textareaRef}
-                className="max-h-40 min-h-[84px] resize-y rounded-xl break-words p-3 pr-9 text-sm leading-5"
+                className="max-h-40 min-h-[76px] resize-y rounded-2xl border-0 bg-transparent break-words p-3 pr-9 text-sm leading-5 shadow-none focus:ring-0 focus-visible:ring-0 dark:bg-transparent"
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 onKeyDown={(event) => {
@@ -579,14 +585,14 @@ export function CopilotChat() {
                     setQuery(history.at(-1)?.query ?? "");
                   }
                 }}
-                placeholder="Ask for SQL in natural language"
+                placeholder="Ask a question about your data, or try 'show all student data'..."
               />
               {query ? (
                 <button
                   type="button"
                   onClick={() => setQuery("")}
                   aria-label="Clear question"
-                  className="absolute right-2.5 top-2.5 rounded-md p-1 text-slate-400 hover:bg-slate-200/70 hover:text-slate-800 dark:hover:bg-white/10 dark:hover:text-white"
+                  className="absolute right-2.5 top-2.5 rounded-md p-1 text-slate-400 transition hover:bg-slate-200/70 hover:text-slate-800 dark:hover:bg-white/10 dark:hover:text-white"
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>
@@ -675,25 +681,27 @@ function Message({
   active?: boolean;
   children: React.ReactNode;
 }) {
+  if (tone === "user") {
+    return (
+      <div className="flex items-start justify-end gap-2">
+        <div className="max-w-[82%] break-words rounded-2xl rounded-tr-sm border border-indigo-400/35 bg-gradient-to-br from-indigo-500/15 via-sky-500/10 to-cyan-500/10 px-4 py-2.5 text-sm font-medium text-slate-950 shadow-sm dark:border-indigo-300/25 dark:from-indigo-500/25 dark:via-sky-500/15 dark:to-cyan-500/15 dark:text-white">
+          {children}
+        </div>
+        <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-indigo-400 to-violet-500 text-white shadow-sm">
+          {icon}
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="flex items-start gap-2.5">
-      <div
-        className={cn(
-          "mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg shadow-sm",
-          tone === "user"
-            ? "bg-gradient-to-br from-indigo-400 to-violet-500 text-white"
-            : "bg-gradient-to-br from-cyan-400 to-sky-500 text-slate-950"
-        )}
-      >
+      <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-400 to-sky-500 text-slate-950 shadow-[0_4px_14px_rgba(34,211,238,0.28)]">
         {icon}
       </div>
       <div
         className={cn(
-          "min-w-0 flex-1 overflow-hidden break-words rounded-2xl border p-3.5 text-sm transition-all",
-          tone === "user"
-            ? "border-indigo-300/30 bg-gradient-to-r from-indigo-500/10 to-cyan-500/5 font-medium text-slate-950 dark:border-indigo-300/20 dark:from-indigo-500/15 dark:to-cyan-500/10 dark:text-white"
-            : "border-slate-200/80 bg-white/90 text-slate-900 shadow-sm dark:border-white/10 dark:bg-slate-900/60 dark:text-slate-100",
-          active && "border-cyan-400/60 ring-1 ring-cyan-400/40 shadow-[0_0_24px_rgba(34,211,238,0.12)]"
+          "min-w-0 flex-1 overflow-hidden break-words rounded-2xl rounded-tl-sm border border-slate-200/80 bg-white/95 p-3.5 text-sm text-slate-900 shadow-sm transition-all duration-200 dark:border-white/10 dark:bg-slate-900/65 dark:text-slate-100",
+          active && "border-cyan-400/60 ring-1 ring-cyan-400/35 shadow-[0_0_26px_rgba(34,211,238,0.14)]"
         )}
       >
         {children}

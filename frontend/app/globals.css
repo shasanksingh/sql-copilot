@@ -261,3 +261,45 @@ body {
 .light .react-flow__controls-button:hover { background: rgba(226, 232, 240, 0.7); }
 .scrollbar-thin::-webkit-scrollbar { height: 8px; width: 8px; }
 .scrollbar-thin::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.35); border-radius: 999px; }
+
+@keyframes marquee-scroll {
+  0% { transform: translate3d(0, 0, 0); }
+  100% { transform: translate3d(-50%, 0, 0); }
+}
+
+.marquee-track {
+  display: flex;
+  width: max-content;
+  animation: marquee-scroll 34s linear infinite;
+  will-change: transform;
+}
+
+.marquee-viewport:hover .marquee-track {
+  animation-play-state: paused;
+}
+
+.marquee-fade-mask {
+  mask-image: linear-gradient(to right, transparent, black 5%, black 95%, transparent);
+  -webkit-mask-image: linear-gradient(to right, transparent, black 5%, black 95%, transparent);
+}
+
+.pill-fade-mask {
+  mask-image: linear-gradient(to right, black 0%, black 94%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to right, black 0%, black 94%, transparent 100%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .marquee-track {
+    animation: none;
+  }
+}
+
+.react-flow__edge path {
+  transition: stroke 220ms ease, stroke-width 220ms ease, opacity 220ms ease;
+}
+.react-flow__minimap {
+  background-color: rgba(11, 18, 34, 0.92);
+}
+.light .react-flow__minimap {
+  background-color: rgba(255, 255, 255, 0.94);
+}
