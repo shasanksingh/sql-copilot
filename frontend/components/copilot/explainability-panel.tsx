@@ -84,9 +84,7 @@ export function ExplainabilityPanel({ response }: { response?: CopilotResponse }
   const fallbackUsed = Boolean(insights?.fallback_used ?? llmTrace.fallback_used);
   const llmActuallyUsed = llmActive && !fallbackUsed;
   const showLlmCard = llmActuallyUsed || fallbackUsed;
-  const llmProvider = String(insights?.llm_provider || llmTrace.provider || "local");
-  const llmModel = String(insights?.llm_model || llmTrace.model || "deterministic");
-  const fallbackReason = insights?.fallback_reason || (typeof llmTrace.fallback_reason === "string" ? llmTrace.fallback_reason : "");
+  const validationLabel = !isSql ? "Not applicable" : genericDraft ? "Schema review needed" : insights?.valid ? "Passed checks" : "Review required";
 
   // Conditional Spider dataset examples (hidden when not used)
   const spiderExamples = Array.isArray(insights?.spider_examples) ? insights.spider_examples : [];
@@ -254,25 +252,25 @@ export function ExplainabilityPanel({ response }: { response?: CopilotResponse }
                       <div className="flex items-center justify-between gap-2">
                         <span className="flex items-center gap-1.5 text-xs font-semibold text-slate-900 dark:text-white">
                           <Cpu className="h-3.5 w-3.5 text-cyan-600 dark:text-cyan-300" />
-                          LLM activity
+                          Query preparation
                         </span>
                         <Badge tone={llmActuallyUsed ? "emerald" : "amber"} className="h-6">
-                          {llmActuallyUsed ? "LLM Assisted" : "Fallback used"}
+                          {llmActuallyUsed ? "AI assisted" : "Fallback used"}
                         </Badge>
                       </div>
                       <div className="mt-2 grid grid-cols-2 gap-2 text-[11px] text-slate-600 dark:text-slate-400">
                         <div>
-                          <span className="text-slate-400 dark:text-slate-500">Provider</span>
-                          <div className="truncate font-medium text-slate-900 dark:text-slate-200">{llmProvider}</div>
+                          <span className="text-slate-400 dark:text-slate-500">Validation</span>
+                          <div className="font-medium text-slate-900 dark:text-slate-200">{validationLabel}</div>
                         </div>
                         <div>
-                          <span className="text-slate-400 dark:text-slate-500">Model</span>
-                          <div className="truncate font-medium text-slate-900 dark:text-slate-200" title={llmModel}>{llmModel}</div>
+                          <span className="text-slate-400 dark:text-slate-500">Repair passes</span>
+                          <div className="font-medium text-slate-900 dark:text-slate-200">{isSql ? String(retries) : "Not applicable"}</div>
                         </div>
                       </div>
-                      {fallbackReason ? (
+                      {fallbackUsed ? (
                         <div className="mt-2 rounded-lg border border-amber-300/30 bg-amber-500/10 px-2.5 py-1.5 text-[11px] leading-4 text-amber-800 dark:text-amber-100">
-                          {fallbackReason}
+                          An alternate generation path was used. Review the SQL and validation results before running it.
                         </div>
                       ) : null}
                     </div>
